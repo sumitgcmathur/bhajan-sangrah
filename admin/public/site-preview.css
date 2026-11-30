@@ -1110,15 +1110,6 @@ body.search-panel-open {
   color: var(--muted);
 }
 
-.content-index--master a {
-  display: inline;
-}
-
-.bhajan-index--master {
-  margin-top: 2rem;
-  margin-bottom: 1.5rem;
-}
-
 .bhajan-index__panel {
   padding: 0 1rem 1rem;
   border-top: 1px solid var(--border);
@@ -1161,7 +1152,35 @@ body.search-panel-open {
   pointer-events: auto;
 }
 
+.section-scroll-header__home {
+  display: grid;
+  flex: 0 0 1.5rem;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+}
+
+.section-scroll-header__home:hover,
+.section-scroll-header__home:focus-visible {
+  opacity: 0.75;
+}
+
+.section-scroll-header__home:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.section-scroll-header__home img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
 .section-scroll-header__title {
+  flex: 1;
+  min-width: 0;
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--accent-dark);

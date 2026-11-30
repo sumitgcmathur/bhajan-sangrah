@@ -1110,15 +1110,6 @@ body.search-panel-open {
   color: var(--muted);
 }
 
-.content-index--master a {
-  display: inline;
-}
-
-.bhajan-index--master {
-  margin-top: 2rem;
-  margin-bottom: 1.5rem;
-}
-
 .bhajan-index__panel {
   padding: 0 1rem 1rem;
   border-top: 1px solid var(--border);

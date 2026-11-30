@@ -50,12 +50,6 @@ function sortBhajansForDisplay(section, bhajans) {
   return [...bhajans].sort(compareBhajanByTitle);
 }
 
-/** All bhajans across sections for the landing-page master index (always title order). */
-function sortAllBhajansByTitle(entries) {
-  if (!entries?.length) return entries;
-  return [...entries].sort(compareBhajanByTitle);
-}
-
 function loadSections() {
   const raw = fs.readFileSync(SECTIONS_FILE, 'utf8');
   const body = raw
@@ -104,7 +98,6 @@ module.exports = {
   isBhajanSection,
   sectionCountUnit,
   sortBhajansForDisplay,
-  sortAllBhajansByTitle,
   loadSections,
   saveSections,
   sectionFolder,

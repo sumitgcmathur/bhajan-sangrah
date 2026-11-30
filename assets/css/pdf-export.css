@@ -536,21 +536,6 @@ section.pdf-banner-page {
   break-after: avoid-page;
 }
 
-.pdf-index {
-  margin: 0 0 1.25rem;
-  padding: 0.65rem 0.75rem;
-  background: var(--pdf-bg);
-  border: 1px solid var(--pdf-border);
-  border-radius: 4px;
-  page-break-inside: avoid;
-}
-
-.pdf-index__heading {
-  font-size: 1rem;
-  font-weight: 600;
-  margin: 0 0 0.5rem;
-}
-
 .pdf-index__list {
   list-style: none;
   margin: 0;
@@ -583,16 +568,6 @@ section.pdf-banner-page {
   border-bottom: 1px dotted #888;
   margin-bottom: 0.2em;
   min-height: 1em;
-}
-
-.pdf-index--grouped .index-group {
-  margin: 0.5rem 0 0;
-}
-
-.pdf-index--grouped .index-group__title {
-  font-size: 0.95rem;
-  font-weight: 600;
-  margin: 0.35rem 0 0.25rem;
 }
 
 .bhajan-index__num {

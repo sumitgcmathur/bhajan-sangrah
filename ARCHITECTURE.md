@@ -172,13 +172,13 @@ npm run export-pdf   # → output/bhajan-sangrah.pdf (+ output/pdf-export.html p
 
 **CI deploy** runs only `node scripts/build.js` (no Puppeteer, no PDF).
 
-One printable document lists every bhajan in **भजन सूची** (grouped by section; titles and dotted leaders only, no page numbers). Section banners use `banner:` in `sections.yaml`.
+Each section includes its own **भजन सूची** index (titles and dotted leaders only, no page numbers) and section banner (`banner:` in `sections.yaml`). The front matter contains only the cover and section cards grid (no master bhajan index).
 
 | File | Role |
 |------|------|
 | `.github/workflows/export-pdf.yml` | Manual workflow; uploads PDF artifact |
-| `scripts/export-pdf.js` | Loads YAML, writes HTML, prints PDF via Puppeteer |
-| `scripts/lib/pdf-template.js` | Single-document HTML (cover, master index, sections) |
+| `scripts/export-pdf.js` | Loads YAML, writes chunk HTML, prints & merges PDF via Puppeteer + `pdf-lib` |
+| `scripts/lib/pdf-template.js` | PDF HTML helpers (cover, section grid, per-section index, bhajan cards) |
 | `assets/css/pdf-export.css` | A4 `@page`, index rows, typography |
 
 **`npm run export-pdf`:** one-pass PDF export. Index links still jump to each bhajan (`b001`…`b199` anchors). Footer shows `page / total` on each sheet only.

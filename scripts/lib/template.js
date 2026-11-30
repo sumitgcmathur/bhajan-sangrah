@@ -197,13 +197,9 @@ function renderToolbarShareIcon() {
 </svg>`;
 }
 
-function renderMobileBar(isSectionPage, isHomePage) {
-  const showIndex = isSectionPage || isHomePage;
-  const indexLabel = isHomePage && !isSectionPage
-    ? 'सभी भजन सूची पर जाएँ'
-    : 'भजन सूची पर जाएँ';
-  const indexBtn = showIndex
-    ? `<button type="button" class="mobile-bar__btn" data-action="index" aria-label="${indexLabel}">${renderToolbarIndexIcon()}</button>`
+function renderMobileBar(isSectionPage) {
+  const indexBtn = isSectionPage
+    ? `<button type="button" class="mobile-bar__btn" data-action="index" aria-label="भजन सूची पर जाएँ">${renderToolbarIndexIcon()}</button>`
     : '';
   const barToggle = isSectionPage
     ? `<button type="button" class="chrome-toggle-btn mobile-bar__btn mobile-bar__btn--chrome" data-action="bar-toggle" aria-pressed="false" aria-label="पट्टी छिपाएँ">${renderChromeHideIcon()}</button>`
@@ -245,7 +241,6 @@ function renderPage(opts) {
   const { pageTitle, body, config, sections, base, currentSlug, bodyClass = '', sectionCounts } =
     opts;
   const isSectionPage = bodyClass.includes('page-section');
-  const isHomePage = bodyClass.includes('page-home');
   return `<!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -258,7 +253,7 @@ ${renderSidebar(config, sections, base, currentSlug, sectionCounts)}
 ${body}
 </div>
 </div>
-${renderMobileBar(isSectionPage, isHomePage)}
+${renderMobileBar(isSectionPage)}
 ${isSectionPage ? renderBarRestoreFab() : ''}
 ${renderSearchPanel()}
 <script src="${pageUrl(base, 'assets/js/nav.js')}"></script>
@@ -534,76 +529,14 @@ function renderSectionBanner(section, base) {
   return renderPageBanner(pageUrl(base, section.banner), section.title, { hero: true });
 }
 
-function renderMasterBhajanIndex(allEntries, sectionsOrBase, maybeBase) {
-  const sections = Array.isArray(sectionsOrBase) ? sectionsOrBase : [];
-  const base = maybeBase || (Array.isArray(sectionsOrBase) ? './' : sectionsOrBase) || './';
-  const groupedBySection = new Map();
-
-  for (const entry of allEntries || []) {
-    const section = entry.section || entry;
-    const key = section.slug || section.title;
-    if (!groupedBySection.has(key)) {
-      groupedBySection.set(key, { section, items: [] });
-    }
-    groupedBySection.get(key).items.push(entry);
-  }
-
-  for (const group of groupedBySection.values()) {
-    const bhajans = group.items.map((entry) => entry.bhajan);
-    if (!sectionUsesGroups(group.section, bhajans)) continue;
-    const entryByBhajan = new Map(group.items.map((entry) => [entry.bhajan, entry]));
-    group.items = bhajansByGroup(bhajans, group.section)
-      .flatMap((bhajanGroup) => bhajanGroup.items)
-      .map((bhajan) => entryByBhajan.get(bhajan));
-  }
-
-  const orderedSections = sections.length
-    ? sections.filter((section) => groupedBySection.has(section.slug))
-    : Array.from(groupedBySection.values(), (group) => group.section);
-
-  const blocks = orderedSections
-    .map((section) => {
-      const group = groupedBySection.get(section.slug) || { items: [] };
-      let num = 1;
-      const items = group.items
-        .map((entry) => {
-          const { bhajan } = entry;
-          const id = bhajan.id || anchorId(section.slug, bhajan.title, num - 1);
-          const href = `${base}${section.slug}.html#${id}`;
-          const item = renderBhajanIndexItem(bhajan, { href, num, showLabel: false, section });
-          num += 1;
-          return item;
-        })
-        .join('\n');
-      return `<section class="index-group">
-  <h2 class="index-group__title">${escapeHtml(section.title)}</h2>
-  <ul class="content-index content-index--nested">${items}</ul>
-</section>`;
-    })
-    .join('\n');
-
-  const inner = `<div class="bhajan-index__grouped">${blocks}</div>`;
-  return wrapCollapsibleBhajanIndex(inner, (allEntries || []).length, {
-    id: 'master-bhajan-index',
-    panelId: 'master-bhajan-index-panel',
-    label: 'सूचि',
-    extraClass: 'bhajan-index--master',
-    defaultOpen: true,
-  });
-}
-
-function renderIndex(config, sections, base, sectionCounts, allBhajanEntries, uniqueCount) {
+function renderIndex(config, sections, base, sectionCounts, uniqueCount) {
   const counts = sectionCounts || [];
   const totalBhajans = uniqueCount ?? counts.reduce((sum, c) => sum + c.count, 0);
-  const masterIndex = allBhajanEntries?.length
-    ? renderMasterBhajanIndex(allBhajanEntries, sections, base)
-    : '';
   const body = `${renderHomeBanner(config, base)}
  <main class="content-main content-main--home">
    <h1 class="home-title">${escapeHtml(config.site_title)}</h1>
    ${renderHomeStats(totalBhajans, sections.length, config, base)}
    ${renderSectionGrid(sections, base, config, counts)}
-   ${masterIndex}
  </main>`;
 
   return renderPage({
@@ -698,7 +631,6 @@ module.exports = {
   renderGroupedBhajanIndex,
   renderBhajanIndexList,
   renderGroupedBhajanIndexList,
-  renderMasterBhajanIndex,
   renderBhajanCard,
   renderOmFrameDecor,
 };

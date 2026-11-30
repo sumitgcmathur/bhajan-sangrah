@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { ROOT, DOCS, ASSETS } = require('./lib/paths');
-const { loadSections, isBhajanSection } = require('./lib/sections');
+const { loadSections } = require('./lib/sections');
 const { buildSectionBhajanMap, countBhajansBySection } = require('./lib/cross-section');
 const { prepareBhajanForRender } = require('./lib/bhajan-render');
 const { renderIndex, renderSectionPage, pageUrl } = require('./lib/template');
@@ -64,7 +64,6 @@ async function main() {
   await writePwaArtifacts(DOCS, config, base);
 
   let total = 0;
-  const allBhajanEntries = [];
   for (const section of sections) {
     const rawBhajans = bySlug.get(section.slug) || [];
     const enriched = rawBhajans.map((b, i) => {
@@ -76,12 +75,6 @@ async function main() {
         _primarySection: _primarySection || section,
       };
     });
-    for (const bhajan of enriched) {
-      const primary = bhajan._primarySection || section;
-      if (!bhajan._isCrossListed && isBhajanSection(primary)) {
-        allBhajanEntries.push({ bhajan, section: primary });
-      }
-    }
     fs.writeFileSync(
       path.join(DOCS, `${section.slug}.html`),
       renderSectionPage(section, enriched, config, sections, base, sectionCounts, uniqueCount),
@@ -93,7 +86,7 @@ async function main() {
 
   fs.writeFileSync(
     path.join(DOCS, 'index.html'),
-    renderIndex(config, sections, base, sectionCounts, allBhajanEntries, uniqueCount),
+    renderIndex(config, sections, base, sectionCounts, uniqueCount),
     'utf8'
   );
 

@@ -102,10 +102,7 @@
       var toggle = nav.querySelector('.bhajan-index__toggle');
       var panel = nav.querySelector('.bhajan-index__panel');
       if (!toggle || !panel) return;
-      var storageKey =
-        nav.id === 'master-bhajan-index'
-          ? 'bhajan-sangrah-master-index-open'
-          : STORAGE_INDEX_OPEN;
+      var storageKey = STORAGE_INDEX_OPEN;
 
       function setOpen(open) {
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -135,7 +132,7 @@
   }
 
   function getIndexNav() {
-    return document.getElementById('bhajan-index') || document.getElementById('master-bhajan-index');
+    return document.getElementById('bhajan-index');
   }
 
   function openCollapsibleIndexIfNeeded() {
@@ -147,11 +144,7 @@
     toggle.setAttribute('aria-expanded', 'true');
     panel.hidden = false;
     try {
-      var storageKey =
-        nav.id === 'master-bhajan-index'
-          ? 'bhajan-sangrah-master-index-open'
-          : STORAGE_INDEX_OPEN;
-      localStorage.setItem(storageKey, '1');
+      localStorage.setItem(STORAGE_INDEX_OPEN, '1');
     } catch (e) {}
   }
 
