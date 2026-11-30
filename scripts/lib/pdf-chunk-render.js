@@ -14,19 +14,13 @@ function cssHref(options = {}) {
 }
 
 function wrapChunkDocument(title, bodyHtml, options = {}) {
-  const { watermarkUrl = '', omFrame = true, sectionHeader = '', headerIconUrl = '' } = options;
+  const { watermarkUrl = '', omFrame = true } = options;
   const stylesheet = options.cssHref || cssHref();
   const wm = watermarkUrl
     ? `<div class="pdf-chunk-watermark" aria-hidden="true"><img class="pdf-chunk-watermark__img" src="${watermarkUrl}" alt=""></div>`
     : '';
   const om = omFrame
     ? `<div class="pdf-page-frame" aria-hidden="true">${renderOmFrameDecor()}</div>`
-    : '';
-  const iconHtml = headerIconUrl
-    ? `<img class="pdf-section-running-head__icon" src="${headerIconUrl}" alt="">`
-    : '';
-  const runningHead = sectionHeader
-    ? `<div class="pdf-section-running-head" aria-hidden="true">${iconHtml}<span class="pdf-section-running-head__title">${escapeHtml(sectionHeader)}</span></div>`
     : '';
 
   return `<!DOCTYPE html>
@@ -42,7 +36,6 @@ function wrapChunkDocument(title, bodyHtml, options = {}) {
 <body class="pdf-export pdf-export--chunk${watermarkUrl ? ' pdf-export--has-chunk-watermark' : ''}">
 ${wm}
 ${om}
-${runningHead}
 ${bodyHtml}
 </body>
 </html>`;
@@ -72,17 +65,10 @@ ${renderPdfLanding(config, sectionPayloads, resolveAsset, { uniqueCount: options
   });
 }
 
-function renderSectionChunk(section, bhajans, resolveAsset, watermarkBySlug = {}, options = {}) {
+function renderSectionChunk(section, bhajans, resolveAsset, watermarkBySlug = {}) {
   const watermarkUrl = section.banner ? watermarkBySlug[section.slug] || '' : '';
-  const siteIconRel = options.siteIcon || 'assets/icons/favicon.jpg';
-  const iconAssets = resolvePdfAsset(resolveAsset, siteIconRel);
-  const headerIconUrl = iconAssets.thumb || iconAssets.full || '';
   const body = renderPdfSectionChunkBody(section, bhajans, resolveAsset);
-  return wrapChunkDocument(`${section.title} — PDF`, body, {
-    watermarkUrl,
-    sectionHeader: section.title || '',
-    headerIconUrl,
-  });
+  return wrapChunkDocument(`${section.title} — PDF`, body, { watermarkUrl });
 }
 
 module.exports = {

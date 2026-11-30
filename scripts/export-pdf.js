@@ -14,8 +14,8 @@ const { renderFrontMatterChunk, renderSectionChunk } = require('./lib/pdf-chunk-
 const { launchPrintBrowser, printChunkBatch } = require('./lib/pdf-chunk-print');
 const {
   resolveSectionPageLabels,
-  renderHeaderBadgePdf,
-  stampSectionHeaderBadges,
+  renderSectionHeaderAssets,
+  stampSectionHeaders,
 } = require('./lib/pdf-chunk-header');
 const { mergePdfChunks } = require('./lib/pdf-merge');
 
@@ -68,9 +68,7 @@ async function main() {
   sectionPayloads.forEach(({ section, bhajans }, i) => {
     const slug = section.slug || `section-${i}`;
     const name = `${String(i + 1).padStart(2, '0')}-${slug}`;
-    const html = renderSectionChunk(section, bhajans, resolveAsset, watermarkBySlug, {
-      siteIcon: config.site_icon,
-    });
+    const html = renderSectionChunk(section, bhajans, resolveAsset, watermarkBySlug);
     const htmlPath = writeChunkHtml(name, html);
     const pdfPathChunk = path.join(CHUNKS_DIR, `${name}.pdf`);
     jobs.push({ htmlPath, pdfPath: pdfPathChunk, label: section.title });
@@ -85,22 +83,29 @@ async function main() {
     await printChunkBatch(browser, jobs);
 
     console.log('Resolving section page headers…');
+    const sectionTitles = [];
     const uniqueLabels = new Set();
     const labelsByChunk = [];
     for (const chunk of sectionChunks) {
       const labels = await resolveSectionPageLabels(chunk.pdfPath, chunk.section, chunk.bhajans);
-      labelsByChunk.push({ pdfPath: chunk.pdfPath, labels });
-      for (const l of labels) {
-        if (l) uniqueLabels.add(l);
+      const title = chunk.section.title || '';
+      if (labels.some(Boolean) && !sectionTitles.includes(title)) {
+        sectionTitles.push(title);
       }
+      for (const label of labels) {
+        if (label) uniqueLabels.add(label);
+      }
+      labelsByChunk.push({ pdfPath: chunk.pdfPath, title, labels });
     }
 
-    const { pdfBytes: badgePdfBytes, indexMap: badgeIndexMap } = await renderHeaderBadgePdf(
+    const headerAssets = await renderSectionHeaderAssets(
       browser,
+      sectionTitles,
       [...uniqueLabels],
+      config.site_icon,
     );
-    for (const { pdfPath: chunkPath, labels } of labelsByChunk) {
-      await stampSectionHeaderBadges(chunkPath, labels, badgePdfBytes, badgeIndexMap);
+    for (const { pdfPath: chunkPath, title, labels } of labelsByChunk) {
+      await stampSectionHeaders(chunkPath, title, labels, headerAssets);
     }
   } finally {
     await browser.close();

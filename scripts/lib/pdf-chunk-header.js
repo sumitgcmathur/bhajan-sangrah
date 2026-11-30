@@ -1,20 +1,44 @@
 const fs = require('fs');
+const path = require('path');
 const { PDFDocument, PDFName, PDFArray, PDFDict } = require('pdf-lib');
+const { ROOT } = require('./paths');
 const { toDevaNum } = require('./lyrics-structure');
 const { sectionCountUnit } = require('./sections');
 const { escapeHtml } = require('./template');
+const { createEmbeddedAssetResolver, normRel } = require('./pdf-assets');
 const { assignBhajanIds } = require('./pdf-template');
 const { PDF_PAGE, PDF_RENDER_TIMEOUT_MS } = require('./pdf-page-spec');
 
-const BADGE_WIDTH_MM = 28;
-const BADGE_HEIGHT_MM = 5.2;
-const HEADER_TOP_MM = 8.2;
-const HEADER_HEIGHT_MM = 6.8;
+const HEADER_WIDTH_MM = PDF_PAGE.widthMm - PDF_PAGE.marginXMm * 2; // 174mm (matches frame width)
+const HEADER_BAR_HEIGHT_MM = 6.8;
+const HEADER_GAP_ABOVE_FRAME_MM = 4.0;
 const HEADER_PAD_X_MM = 2.5;
-const CONTENT_PAD_X_MM = 9;
+const COUNTER_WIDTH_MM = 28;
+const COUNTER_HEIGHT_MM = 5.2;
 
 function mmToPt(mm) {
   return (mm / 25.4) * 72;
+}
+
+/** Tiny 48x48 JPEG data URI for the header icon so PDFs stay small (~1.5 KB vs 171 KB). */
+async function buildTinyHeaderIconDataUri(siteIconRel) {
+  const rel = normRel(siteIconRel || 'assets/icons/favicon.jpg');
+  const abs = path.join(ROOT, rel);
+  if (fs.existsSync(abs)) {
+    try {
+      const sharp = require('sharp');
+      const buf = await sharp(abs)
+        .rotate()
+        .resize(48, 48, { fit: 'cover' })
+        .jpeg({ quality: 82, mozjpeg: true })
+        .toBuffer();
+      return `data:image/jpeg;base64,${buf.toString('base64')}`;
+    } catch {
+      /* fallback to raw asset */
+    }
+  }
+  const embedAsset = createEmbeddedAssetResolver();
+  return embedAsset(rel).full;
 }
 
 /** Remove invisible #-end probe link annotations and their Catalog.Dests entries. */
@@ -96,18 +120,49 @@ async function resolveSectionPageLabels(chunkPdfPath, section, bhajans) {
   return labelsByPage;
 }
 
-/** Render all unique Devanagari header counter badges in one fast Puppeteer PDF pass. */
-async function renderHeaderBadgePdf(browser, uniqueLabels) {
-  if (!uniqueLabels.length) return { pdfBytes: null, indexMap: new Map() };
+async function printSmallHtmlPdf(browser, html, omitBackground) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(PDF_RENDER_TIMEOUT_MS);
+  try {
+    await page.setContent(html, { waitUntil: 'load', timeout: PDF_RENDER_TIMEOUT_MS });
+    await page.evaluateHandle(() => document.fonts.ready);
+    await page.emulateMediaType('print');
+    return await page.pdf({
+      preferCSSPageSize: true,
+      printBackground: true,
+      omitBackground,
+      displayHeaderFooter: false,
+      timeout: PDF_RENDER_TIMEOUT_MS,
+    });
+  } finally {
+    await page.close();
+  }
+}
 
-  const pagesHtml = uniqueLabels
+/**
+ * Render two lightweight PDFs:
+ * 1) One bar per section (flat vector card + tiny icon + title — embedded once per section chunk)
+ * 2) Unique counter badges ("१ / ७", etc. — pure vector text)
+ */
+async function renderSectionHeaderAssets(
+  browser,
+  sectionTitles,
+  uniqueLabels,
+  siteIconPath = 'assets/icons/favicon.jpg',
+) {
+  const iconDataUri = await buildTinyHeaderIconDataUri(siteIconPath);
+  const iconHtml = iconDataUri
+    ? `<img class="hdr__icon" src="${iconDataUri}" alt="">`
+    : '';
+
+  const barPagesHtml = sectionTitles
     .map(
-      (label) =>
-        `<div class="badge-page"><span class="badge-text">${escapeHtml(label)}</span></div>`,
+      (title) =>
+        `<div class="hdr">${iconHtml}<span class="hdr__title">${escapeHtml(title)}</span></div>`,
     )
     .join('\n');
 
-  const html = `<!DOCTYPE html>
+  const barsHtml = `<!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="utf-8">
@@ -115,10 +170,67 @@ async function renderHeaderBadgePdf(browser, uniqueLabels) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-@page {
-  size: ${BADGE_WIDTH_MM}mm ${BADGE_HEIGHT_MM}mm;
+@page { size: ${HEADER_WIDTH_MM}mm ${HEADER_BAR_HEIGHT_MM}mm; margin: 0; }
+* { box-sizing: border-box; }
+html, body {
   margin: 0;
+  padding: 0;
+  background: #faf6f0;
+  font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', sans-serif;
 }
+.hdr {
+  width: ${HEADER_WIDTH_MM}mm;
+  height: ${HEADER_BAR_HEIGHT_MM}mm;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 ${HEADER_PAD_X_MM}mm;
+  background: #faf6f0;
+  border: 1px solid #e0d0c4;
+  page-break-after: always;
+  break-after: page;
+}
+.hdr:last-child { page-break-after: auto; break-after: auto; }
+.hdr__icon {
+  display: block;
+  width: 4.2mm;
+  height: 4.2mm;
+  border-radius: 0.6mm;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+.hdr__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 9.5pt;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #6b1f32;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>
+</head>
+<body>${barPagesHtml}</body>
+</html>`;
+
+  const counterPagesHtml = uniqueLabels
+    .map(
+      (label) =>
+        `<div class="badge-page"><span class="badge-text">${escapeHtml(label)}</span></div>`,
+    )
+    .join('\n');
+
+  const countersHtml = `<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+@page { size: ${COUNTER_WIDTH_MM}mm ${COUNTER_HEIGHT_MM}mm; margin: 0; }
 * { box-sizing: border-box; }
 html, body {
   margin: 0;
@@ -127,18 +239,15 @@ html, body {
   font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', sans-serif;
 }
 .badge-page {
-  width: ${BADGE_WIDTH_MM}mm;
-  height: ${BADGE_HEIGHT_MM}mm;
+  width: ${COUNTER_WIDTH_MM}mm;
+  height: ${COUNTER_HEIGHT_MM}mm;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   page-break-after: always;
   break-after: page;
 }
-.badge-page:last-child {
-  page-break-after: auto;
-  break-after: auto;
-}
+.badge-page:last-child { page-break-after: auto; break-after: auto; }
 .badge-text {
   font-size: 8.6pt;
   font-weight: 600;
@@ -148,66 +257,72 @@ html, body {
 }
 </style>
 </head>
-<body>
-${pagesHtml}
-</body>
+<body>${counterPagesHtml}</body>
 </html>`;
 
-  const page = await browser.newPage();
-  page.setDefaultTimeout(PDF_RENDER_TIMEOUT_MS);
-  try {
-    await page.setContent(html, { waitUntil: 'load', timeout: PDF_RENDER_TIMEOUT_MS });
-    await page.evaluateHandle(() => document.fonts.ready);
-    await page.emulateMediaType('print');
-    const pdfBytes = await page.pdf({
-      preferCSSPageSize: true,
-      printBackground: true,
-      omitBackground: true,
-      displayHeaderFooter: false,
-      timeout: PDF_RENDER_TIMEOUT_MS,
-    });
-    const indexMap = new Map(uniqueLabels.map((label, i) => [label, i]));
-    return { pdfBytes, indexMap };
-  } finally {
-    await page.close();
-  }
+  const barsPdfBytes = sectionTitles.length ? await printSmallHtmlPdf(browser, barsHtml, false) : null;
+  const countersPdfBytes = uniqueLabels.length
+    ? await printSmallHtmlPdf(browser, countersHtml, true)
+    : null;
+
+  return {
+    barsPdfBytes,
+    barIndexByTitle: new Map(sectionTitles.map((t, i) => [t, i])),
+    countersPdfBytes,
+    counterIndexByLabel: new Map(uniqueLabels.map((l, i) => [l, i])),
+  };
 }
 
-/** Stamp pre-rendered Devanagari header badges onto each content page of a section chunk. */
-async function stampSectionHeaderBadges(chunkPdfPath, labelsByPage, badgePdfBytes, badgeIndexMap) {
-  if (!badgePdfBytes || !labelsByPage.some(Boolean)) return;
+/** Stamp section header bar + Devanagari counter into the outer top margin of content pages. */
+async function stampSectionHeaders(chunkPdfPath, sectionTitle, labelsByPage, headerAssets) {
+  const { barsPdfBytes, barIndexByTitle, countersPdfBytes, counterIndexByLabel } = headerAssets;
+  if (!barsPdfBytes || !countersPdfBytes || !labelsByPage.some(Boolean)) return;
+
+  const barIdx = barIndexByTitle.get(sectionTitle);
+  if (barIdx == null) return;
 
   const doc = await PDFDocument.load(fs.readFileSync(chunkPdfPath));
-  const badgeDoc = await PDFDocument.load(badgePdfBytes);
+  const barsDoc = await PDFDocument.load(barsPdfBytes);
+  const countersDoc = await PDFDocument.load(countersPdfBytes);
   const pages = doc.getPages();
 
-  const x = mmToPt(
-    PDF_PAGE.widthMm - PDF_PAGE.marginXMm - CONTENT_PAD_X_MM - HEADER_PAD_X_MM - BADGE_WIDTH_MM,
+  // Embed the section's icon+title bar ONCE for the entire chunk PDF.
+  const embeddedBar = await doc.embedPage(barsDoc.getPage(barIdx));
+
+  const barX = mmToPt(PDF_PAGE.marginXMm);
+  const barY = mmToPt(PDF_PAGE.heightMm - PDF_PAGE.marginTopMm + HEADER_GAP_ABOVE_FRAME_MM);
+  const counterX = mmToPt(
+    PDF_PAGE.widthMm - PDF_PAGE.marginXMm - HEADER_PAD_X_MM - COUNTER_WIDTH_MM,
   );
-  const y = mmToPt(
+  const counterY = mmToPt(
     PDF_PAGE.heightMm -
-      PDF_PAGE.marginTopMm -
-      HEADER_TOP_MM -
-      HEADER_HEIGHT_MM / 2 -
-      BADGE_HEIGHT_MM / 2,
+      PDF_PAGE.marginTopMm +
+      HEADER_GAP_ABOVE_FRAME_MM +
+      (HEADER_BAR_HEIGHT_MM - COUNTER_HEIGHT_MM) / 2,
   );
 
-  const embeddedByLabel = new Map();
+  const embeddedCounters = new Map();
   for (let p = 0; p < pages.length; p += 1) {
     const label = labelsByPage[p];
     if (!label) continue;
-    let embedded = embeddedByLabel.get(label);
-    if (!embedded) {
-      const idx = badgeIndexMap.get(label);
+    let embeddedCounter = embeddedCounters.get(label);
+    if (!embeddedCounter) {
+      const idx = counterIndexByLabel.get(label);
       if (idx == null) continue;
-      embedded = await doc.embedPage(badgeDoc.getPage(idx));
-      embeddedByLabel.set(label, embedded);
+      embeddedCounter = await doc.embedPage(countersDoc.getPage(idx));
+      embeddedCounters.set(label, embeddedCounter);
     }
-    pages[p].drawPage(embedded, {
-      x,
-      y,
-      width: mmToPt(BADGE_WIDTH_MM),
-      height: mmToPt(BADGE_HEIGHT_MM),
+    pages[p].drawPage(embeddedBar, {
+      x: barX,
+      y: barY,
+      width: mmToPt(HEADER_WIDTH_MM),
+      height: mmToPt(HEADER_BAR_HEIGHT_MM),
+    });
+    pages[p].drawPage(embeddedCounter, {
+      x: counterX,
+      y: counterY,
+      width: mmToPt(COUNTER_WIDTH_MM),
+      height: mmToPt(COUNTER_HEIGHT_MM),
     });
   }
 
@@ -216,6 +331,6 @@ async function stampSectionHeaderBadges(chunkPdfPath, labelsByPage, badgePdfByte
 
 module.exports = {
   resolveSectionPageLabels,
-  renderHeaderBadgePdf,
-  stampSectionHeaderBadges,
+  renderSectionHeaderAssets,
+  stampSectionHeaders,
 };
