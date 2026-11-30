@@ -11,11 +11,7 @@
     "add-bhajan": "node scripts/add-bhajan.js",
     "add-section": "node scripts/add-section.js",
     "fix-danda": "node scripts/fix-danda.js",
-    "lint:typos": "node scripts/lint-typos.js",
     "lint:schema": "node scripts/lint-schema.js",
-    "build:corpus-dict": "node scripts/build-corpus-dictionary.js",
-    "build:sanskrit-dict": "node scripts/build-sanskrit-dictionary.js",
-    "spelling-report": "node scripts/spelling-report.js",
     "admin:favicon": "node scripts/generate-admin-favicon.js",
     "admin:preview-css": "node -e \"require('fs').copyFileSync('assets/css/site.css','admin/public/site-preview.css')\"",
     "serve": "npx --yes serve docs -l 3000"

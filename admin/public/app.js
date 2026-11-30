@@ -1,13 +1,4 @@
 /** Bhajan Sangrah admin — Vercel root `admin/` */
-import { bindInlineSpellFields, spellCheckEditorFields, textsFromEditor } from './spellcheck.js';
-import {
-  runCorpusSpellScan,
-  listSectionBhajanPaths,
-  applyCorpusCorrection,
-  ignoreCorpusWord,
-  addCorpusWord,
-  removeClusterFromReport,
-} from './spell-errors.js';
 
 const app = document.getElementById('app');
 
@@ -50,17 +41,6 @@ const state = {
     progress: null,
     abortCtrl: null,
   },
-  spellCorpus: {
-    scope: 'all',
-    sectionSlug: null,
-    sectionTitle: null,
-    scanning: false,
-    phase: '',
-    progress: { current: 0, total: 0 },
-    report: null,
-    busyWord: null,
-    abortCtrl: null,
-  },
 };
 
 const HI_FIELD = 'class="hi-field" lang="hi-IN" spellcheck="false"';
@@ -80,12 +60,6 @@ function parseRouteFromHash(hash) {
 
   if (!parts.length || parts[0] === '') return { view: 'sections' };
   if (parts[0] === 'replace') return { view: 'replace' };
-  if (parts[0] === 'spell-errors') {
-    if (parts[1] === 's' && parts[2]) {
-      return { view: 'spell-errors', slug: decodeURIComponent(parts[2]) };
-    }
-    return { view: 'spell-errors' };
-  }
 
   if (parts[0] === 'edit') {
     const p = q.get('p');
@@ -207,12 +181,6 @@ function buildRouteHash() {
   if (state.view === 'login' || state.view === 'loading') return '#/';
   if (state.view === 'sections') return '#/';
   if (state.view === 'replace') return '#/replace';
-  if (state.view === 'spell-errors') {
-    if (state.spellCorpus.scope === 'section' && state.spellCorpus.sectionSlug) {
-      return `#/spell-errors/s/${encodeURIComponent(state.spellCorpus.sectionSlug)}`;
-    }
-    return '#/spell-errors';
-  }
   if (state.view === 'bhajans' && state.section?.slug) {
     return `#/s/${encodeURIComponent(state.section.slug)}`;
   }
@@ -293,34 +261,6 @@ async function applyRouteFromHash() {
     state.replace.preview = null;
     state.replace.selectedPaths = new Set();
     state.view = 'replace';
-    render();
-    return;
-  }
-
-  if (route.view === 'spell-errors') {
-    endSpellCorpusOp();
-    state.error = null;
-    if (route.slug) {
-      const sec = state.sections.find((s) => s.slug === route.slug);
-      state.spellCorpus.scope = 'section';
-      state.spellCorpus.sectionSlug = route.slug;
-      state.spellCorpus.sectionTitle = sec?.title || route.slug;
-      if (sec) state.section = sec;
-      setPageBusy('Loading section…');
-      render();
-      try {
-        await loadBhajans(route.slug);
-      } catch {
-        /* back link still works via sectionSlug */
-      } finally {
-        clearPageBusy();
-      }
-    } else {
-      state.spellCorpus.scope = 'all';
-      state.spellCorpus.sectionSlug = null;
-      state.spellCorpus.sectionTitle = null;
-    }
-    state.view = 'spell-errors';
     render();
     return;
   }
@@ -486,7 +426,7 @@ function replaceProgressHtml(r) {
   const { current, total, phase, matches = 0, updated = 0, listing } = r.progress;
   if (listing || total === 0) {
     return `<div class="replace-progress" role="status" aria-live="polite">
-      <div class="spell-corpus-progress__row"><span class="spinner" aria-hidden="true"></span><p class="replace-progress-label">${escapeHtml(phase === 'apply' ? 'Preparing apply…' : 'Loading file list…')}</p></div>
+      <div class="replace-progress__row"><span class="spinner" aria-hidden="true"></span><p class="replace-progress-label">${escapeHtml(phase === 'apply' ? 'Preparing apply…' : 'Loading file list…')}</p></div>
       <div class="replace-progress-track" aria-hidden="true"><div class="replace-progress-fill replace-progress-fill--pulse"></div></div>
     </div>`;
   }
@@ -914,16 +854,13 @@ function editNavHtml(e) {
     { id: 'preview', label: 'Preview' },
   ];
   if (e.legacyLyricsText) items.push({ id: 'legacy', label: 'Legacy' });
-  const hint = 'Likely typos show as red underlines. Use Spell errors to correct.';
   const buttons = items
     .map(
       (p) =>
         `<button type="button" class="edit-nav__btn${active === p.id ? ' is-active' : ''}" data-edit-panel="${p.id}" aria-current="${active === p.id ? 'page' : 'false'}">${escapeHtml(p.label)}${p.badge || ''}</button>`,
     )
     .join('');
-  const navHint =
-    active === 'preview' ? '' : `<p class="edit-nav__hint">${escapeHtml(hint)}</p>`;
-  return `<nav class="edit-nav" aria-label="Edit sections">${buttons}${navHint}</nav>`;
+  return `<nav class="edit-nav" aria-label="Edit sections">${buttons}</nav>`;
 }
 
 function optionalLyricsHtml(e, L) {
@@ -989,25 +926,20 @@ function bhajanDisplayName(b) {
 function bindTopbar(opts = {}) {
   document.querySelector('[data-nav-home]')?.addEventListener('click', () => {
     if (opts.abortReplaceOnLeave) state.replace.abortCtrl?.abort();
-    if (opts.abortSpellOnLeave) state.spellCorpus.abortCtrl?.abort();
     if (state.view === 'replace') endReplaceOp();
-    if (state.view === 'spell-errors') endSpellCorpusOp();
     state.error = null;
     navigateTo('#/');
   });
   document.querySelector('[data-back="sections"]')?.addEventListener('click', () => {
     if (opts.abortReplaceOnLeave) state.replace.abortCtrl?.abort();
-    if (opts.abortSpellOnLeave) state.spellCorpus.abortCtrl?.abort();
     if (state.view === 'replace') endReplaceOp();
-    if (state.view === 'spell-errors') endSpellCorpusOp();
     state.error = null;
     navigateTo('#/');
   });
   document.querySelector('[data-back="bhajans"]')?.addEventListener('click', () => {
     if (opts.abortReplaceOnLeave) state.replace.abortCtrl?.abort();
-    if (opts.abortSpellOnLeave) state.spellCorpus.abortCtrl?.abort();
     state.error = null;
-    const slug = state.section?.slug || state.spellCorpus.sectionSlug;
+    const slug = state.section?.slug;
     if (slug) navigateTo(`#/s/${encodeURIComponent(slug)}`);
     else navigateTo('#/');
   });
@@ -1059,7 +991,6 @@ function renderInner() {
         <select id="section-pick" class="section-pick">${options}</select>
         <button type="button" class="btn btn-primary" id="open-section" style="width:100%;margin-top:0.65rem">Open section</button>
         <button type="button" class="btn" id="go-replace" style="width:100%;margin-top:0.5rem">Find &amp; replace (all YAML)</button>
-        <button type="button" class="btn" id="go-spell-errors" style="width:100%;margin-top:0.5rem">Spell errors (all bhajans)</button>
       </main>`;
     document.getElementById('open-section').addEventListener('click', () => {
       const slug = document.getElementById('section-pick').value;
@@ -1068,29 +999,8 @@ function renderInner() {
     document.getElementById('go-replace').addEventListener('click', () => {
       navigateTo('#/replace');
     });
-    document.getElementById('go-spell-errors')?.addEventListener('click', () => {
-      navigateTo('#/spell-errors');
-    });
     bindTopbar();
     bindBannerUpload('banner-upload-home', 'home');
-    attachPageBusyOverlay();
-    return;
-  }
-
-  if (state.view === 'spell-errors') {
-    const spellTitle =
-      state.spellCorpus.scope === 'section' && state.spellCorpus.sectionTitle
-        ? `Spell errors — ${state.spellCorpus.sectionTitle}`
-        : 'Spell errors (all)';
-    const spellBack = state.spellCorpus.scope === 'section' ? 'bhajans' : 'sections';
-    app.innerHTML = `
-      ${topbar(spellTitle, spellBack)}
-      <main class="spell-corpus-main">
-        ${state.error ? `<p class="err">${escapeHtml(state.error)}</p>` : ''}
-        ${renderSpellCorpusBody()}
-      </main>`;
-    bindTopbar({ abortSpellOnLeave: state.spellCorpus.scanning });
-    bindSpellCorpusView();
     attachPageBusyOverlay();
     return;
   }
@@ -1169,7 +1079,6 @@ function renderInner() {
           <p class="hint section-order-hint">Controls numbering on the public section page. Rebuild deploys after commit to <code>main</code>.</p>
         </div>
         <button type="button" class="btn btn-primary" id="add-bhajan" style="width:100%;margin-bottom:0.75rem">+ New bhajan</button>
-        <button type="button" class="btn" id="go-spell-section" style="width:100%;margin-bottom:0.75rem">Spell errors (this section)</button>
         ${state.bhajans.map((b) => `
           <div class="bhajan-item">
             <a class="list-btn" href="#/edit?p=${encodeURIComponent(b.path)}">${escapeHtml(bhajanDisplayName(b))}</a>
@@ -1179,10 +1088,6 @@ function renderInner() {
     document.getElementById('add-bhajan').addEventListener('click', () => {
       if (!state.section?.slug) return;
       navigateTo(`#/s/${encodeURIComponent(state.section.slug)}/new`);
-    });
-    document.getElementById('go-spell-section')?.addEventListener('click', () => {
-      if (!state.section?.slug) return;
-      navigateTo(`#/spell-errors/s/${encodeURIComponent(state.section.slug)}`);
     });
     document.getElementById('section-bhajan-order')?.addEventListener('change', async (e) => {
       const select = e.target;
@@ -1696,7 +1601,6 @@ function bindEditor() {
 
   document.getElementById('save')?.addEventListener('click', () => commitPublish());
   document.getElementById('delete')?.addEventListener('click', deleteEditor);
-  bindInlineSpellFields(app);
 }
 
 async function runPreviewRequest() {
@@ -1739,235 +1643,6 @@ async function refreshPreview() {
   }
 }
 
-function endSpellCorpusOp() {
-  state.spellCorpus.abortCtrl?.abort();
-  state.spellCorpus.abortCtrl = null;
-  state.spellCorpus.scanning = false;
-  state.spellCorpus.busyWord = null;
-}
-
-function spellCorpusProgressLabel(sc) {
-  const { phase, progress } = sc;
-  const { current, total } = progress;
-  if (phase === 'corpus') {
-    return current
-      ? `Loading bhajan word list… (${current}s)`
-      : 'Loading bhajan word list…';
-  }
-  if (phase === 'dict') {
-    return current
-      ? `Loading Hindi + Sanskrit dictionaries… (${current}s — first time may take 1–2 min)`
-      : 'Loading Hindi + Sanskrit dictionaries… (first time may take 1–2 min)';
-  }
-  if (phase === 'list') return 'Listing bhajan files…';
-  if (phase === 'load') return `Loading bhajan text from GitHub… ${current}/${total}`;
-  if (phase === 'tokenize') return 'Collecting words from all bhajans…';
-  if (phase === 'words') {
-    return total
-      ? `Spell-checking unique words… ${current}/${total}`
-      : 'Spell-checking unique words…';
-  }
-  if (phase === 'spell') return `Building error list… ${current}/${total}`;
-  return `Working… (${phase || 'unknown'})`;
-}
-
-function renderSpellCorpusBody() {
-  const sc = state.spellCorpus;
-  if (sc.scanning) {
-    const p = sc.progress;
-    const indeterminate =
-      sc.phase === 'corpus' || sc.phase === 'dict' || sc.phase === 'list' || sc.phase === 'tokenize';
-    const pct = indeterminate ? 0 : p.total ? Math.round((p.current / p.total) * 100) : 0;
-    const barClass = indeterminate
-      ? 'spell-corpus-progress__bar spell-corpus-progress__bar--indeterminate'
-      : 'spell-corpus-progress__bar';
-    return `<div class="spell-corpus-progress__row"><span class="spinner" aria-hidden="true"></span><p class="loading-block__text">${escapeHtml(spellCorpusProgressLabel(sc))}</p></div>
-      <div class="spell-corpus-progress${indeterminate ? ' spell-corpus-progress--indeterminate' : ''}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
-        <div class="${barClass}" style="width:${indeterminate ? '40%' : `${pct}%`}"></div>
-      </div>
-      <button type="button" class="btn btn-danger" id="spell-corpus-cancel">Cancel</button>`;
-  }
-  const sectionScope = sc.scope === 'section' && sc.sectionTitle;
-  const scanPrimaryLabel = sectionScope
-    ? `Scan ${sc.sectionTitle}`
-    : 'Scan all bhajans';
-  const actions = `<div class="spell-corpus-actions">
-    <button type="button" class="btn btn-primary" id="spell-corpus-scan">${escapeHtml(scanPrimaryLabel)}</button>
-    ${sectionScope ? '<button type="button" class="btn" id="spell-corpus-scan-all">Scan all bhajans</button>' : ''}
-  </div>`;
-  const report = sc.report;
-  if (!report) {
-    const hint = sectionScope
-      ? `Tap <strong>${escapeHtml(scanPrimaryLabel)}</strong> to check only this section, or <strong>Scan all bhajans</strong>. Uses the published word list first, then Hindi + Sanskrit Hunspell.`
-      : 'Tap <strong>Scan all bhajans</strong>. Uses the published bhajan word list first, then Hindi + Sanskrit Hunspell. Only flags words <em>not</em> in the sangrah that have plausible typo fixes.';
-    return `${actions}<p class="hint">${hint} Use Cancel anytime.</p>`;
-  }
-  if (!report.clusters.length) {
-    const corpusNote = report.corpusWords
-      ? ` (${report.corpusWords.toLocaleString()} corpus words accepted)`
-      : '';
-    return `${actions}<p class="spell-ok">No likely typos in ${report.filesScanned} bhajan(s)${corpusNote}.</p>`;
-  }
-  const rows = report.clusters
-    .map((c) => {
-      const busy = sc.busyWord === c.word;
-      const sugOpts = (c.suggestions || [])
-        .map(
-          (s) =>
-            `<option value="${escapeAttr(s)}"${c.suggestions[0] === s ? ' selected' : ''}>${escapeHtml(s)}</option>`,
-        )
-        .join('');
-      const pathRows = c.paths
-        .map((p) => {
-          const fields = p.fields.map((f) => `${escapeHtml(f.field)} (${f.count})`).join(', ');
-          return `<li class="spell-corpus-hit">
-            <a href="#/edit?p=${encodeURIComponent(p.path)}">${escapeHtml(p.title)}</a>
-            <span class="spell-corpus-hit__meta">${fields}</span>
-          </li>`;
-        })
-        .join('');
-      return `<article class="spell-corpus-cluster" data-word="${escapeAttr(c.word)}">
-        <header class="spell-corpus-cluster__head">
-          <h3 class="spell-corpus-cluster__word">${escapeHtml(c.word)}</h3>
-          <span class="spell-corpus-cluster__count">${c.count} use${c.count === 1 ? '' : 's'}</span>
-        </header>
-        <div class="spell-corpus-cluster__actions">
-          <label class="spell-corpus-sug-label">Correct to
-            <select class="spell-corpus-sug" data-word="${escapeAttr(c.word)}" ${busy ? 'disabled' : ''}>
-              ${sugOpts || '<option value="">—</option>'}
-            </select>
-          </label>
-          <button type="button" class="btn btn-primary spell-corpus-fix" data-word="${escapeAttr(c.word)}" ${busy || !c.suggestions?.length ? 'disabled' : ''}>Correct all</button>
-          <button type="button" class="btn spell-corpus-ignore" data-word="${escapeAttr(c.word)}" ${busy ? 'disabled' : ''}>Ignore all</button>
-          <button type="button" class="btn spell-corpus-add" data-word="${escapeAttr(c.word)}" ${busy ? 'disabled' : ''}>Add all</button>
-        </div>
-        <ul class="spell-corpus-paths">${pathRows}</ul>
-      </article>`;
-    })
-    .join('');
-  return `${actions}
-    <p class="spell-corpus-summary"><strong>${report.clusters.length}</strong> unknown word(s), <strong>${report.totalOccurrences}</strong> occurrence(s) in <strong>${report.filesScanned}</strong> bhajan file(s).</p>
-    <div class="spell-corpus-list">${rows}</div>`;
-}
-
-function bindSpellCorpusView() {
-  document.getElementById('spell-corpus-scan')?.addEventListener('click', () => startSpellCorpusScan('current'));
-  document.getElementById('spell-corpus-scan-all')?.addEventListener('click', () => startSpellCorpusScan('all'));
-  document.getElementById('spell-corpus-cancel')?.addEventListener('click', () => {
-    state.spellCorpus.abortCtrl?.abort();
-    endSpellCorpusOp();
-    state.error = 'Scan cancelled.';
-    render();
-  });
-
-  document.querySelectorAll('.spell-corpus-ignore').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const word = btn.dataset.word;
-      if (!word) return;
-      ignoreCorpusWord(word);
-      state.spellCorpus.report = removeClusterFromReport(state.spellCorpus.report, word);
-      render();
-    });
-  });
-
-  document.querySelectorAll('.spell-corpus-add').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const word = btn.dataset.word;
-      if (!word) return;
-      addCorpusWord(word);
-      state.spellCorpus.report = removeClusterFromReport(state.spellCorpus.report, word);
-      render();
-    });
-  });
-
-  document.querySelectorAll('.spell-corpus-fix').forEach((btn) => {
-    btn.addEventListener('click', () => corpusCorrectWord(btn.dataset.word));
-  });
-}
-
-async function startSpellCorpusScan(scanMode = 'current') {
-  endSpellCorpusOp();
-  state.error = null;
-  state.spellCorpus.scanning = true;
-  state.spellCorpus.phase = 'list';
-  state.spellCorpus.progress = { current: 0, total: 0 };
-  state.spellCorpus.report = null;
-  state.spellCorpus.abortCtrl = new AbortController();
-  render();
-
-  try {
-    let pathsOnly;
-    if (scanMode === 'all') {
-      state.spellCorpus.scope = 'all';
-      state.spellCorpus.sectionSlug = null;
-      state.spellCorpus.sectionTitle = null;
-      pathsOnly = null;
-    } else if (state.spellCorpus.scope === 'section' && state.spellCorpus.sectionSlug) {
-      pathsOnly = await listSectionBhajanPaths(
-        api,
-        state.spellCorpus.sectionSlug,
-        state.spellCorpus.abortCtrl.signal,
-      );
-    } else {
-      pathsOnly = null;
-    }
-
-    const report = await runCorpusSpellScan(api, {
-      signal: state.spellCorpus.abortCtrl.signal,
-      paths: pathsOnly,
-      onProgress: (current, total, phase) => {
-        if (phase) state.spellCorpus.phase = phase;
-        state.spellCorpus.progress = { current, total };
-        render();
-      },
-    });
-    endSpellCorpusOp();
-    state.spellCorpus.report = report;
-    render();
-  } catch (e) {
-    endSpellCorpusOp();
-    if (e.name === 'AbortError') {
-      if (!state.error) state.error = 'Scan cancelled.';
-    } else {
-      state.error = e.message;
-    }
-    render();
-  }
-}
-
-async function corpusCorrectWord(word) {
-  const cluster = state.spellCorpus.report?.clusters?.find((c) => c.word === word);
-  if (!cluster) return;
-  const article = [...document.querySelectorAll('.spell-corpus-cluster')].find(
-    (el) => el.dataset.word === word,
-  );
-  const sel = article?.querySelector('.spell-corpus-sug');
-  const replacement = sel?.value?.trim();
-  if (!replacement) {
-    state.error = 'Choose a suggestion first.';
-    render();
-    return;
-  }
-  const paths = cluster.paths.map((p) => p.path);
-  const msg = `Replace «${word}» with «${replacement}» in ${paths.length} file(s) (${cluster.count} occurrence(s))?`;
-  if (!confirm(msg)) return;
-
-  state.spellCorpus.busyWord = word;
-  state.error = null;
-  render();
-  try {
-    await applyCorpusCorrection(api, word, replacement, paths);
-    state.spellCorpus.report = removeClusterFromReport(state.spellCorpus.report, word);
-    state.spellCorpus.busyWord = null;
-    alert(`Updated ${paths.length} file(s) on main.`);
-    render();
-  } catch (e) {
-    state.spellCorpus.busyWord = null;
-    state.error = e.message;
-    render();
-  }
-}
-
 async function commitPublish() {
   state.error = null;
   collectEditor();
@@ -1982,22 +1657,6 @@ async function commitPublish() {
   render();
 
   try {
-    try {
-      const { totalIssues } = await spellCheckEditorFields(textsFromEditor(state.editor));
-      if (totalIssues > 0) {
-        const ok = confirm(
-          `Spell check: ${totalIssues} possible misspelling(s) (red underlines). Publish anyway?`,
-        );
-        if (!ok) {
-          state.saving = false;
-          state.editPanel = 'preview';
-          render();
-          return;
-        }
-      }
-    } catch {
-      /* dictionary unavailable — publish allowed */
-    }
     let res;
     if (state.path) {
       res = await api('/api/file', {

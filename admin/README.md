@@ -139,18 +139,6 @@ On the edit screen, open **Preview** in the left menu to see the public-site car
 
 After changing `assets/css/site.css`, run `npm run admin:preview-css` so the admin preview stays in sync.
 
-## Hindi spell check
-
-### Edit screen (inline)
-
-Red underlines on likely typos in Hindi fields (Hunspell in the browser; first load ~30–60s). Fields are for editing only — use **Spell errors** to apply corrections in bulk. **Publish** warns if flagged words remain.
-
-### Spell errors (all bhajans)
-
-**Sections** → **Spell errors (all bhajans)** (`#/spell-errors`), then **Scan all bhajans**. **Corpus-primary**: every word in published `content/` is valid; then Hindi (`hi_IN`) + word-only Sanskrit (`sanskrit-words.dic`) + `corpus.dic`. Only flags words outside the sangrah with plausible typo suggestions. Regenerate word lists: `npm run build:corpus-dict` and `npm run build:sanskrit-dict` (both run on `npm run build`).
-
-Files: `admin/public/spellcheck.js`, `admin/public/corpus-dictionary.json`, `admin/public/corpus.dic`, `admin/public/sanskrit-words.dic`, `scripts/lib/corpus-dictionary.js`, `scripts/lib/sanskrit-dictionary.js`, `admin/api/spell-fix.js`.
-
 ## Local dev
 
 ```bash

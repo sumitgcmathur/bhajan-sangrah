@@ -14,8 +14,6 @@ const {
   printSchemaWarnings,
   writeSchemaReport,
 } = require('./lib/bhajan-schema');
-const { writeCorpusDictionary } = require('./lib/corpus-dictionary');
-const { writeSanskritDictionary } = require('./lib/sanskrit-dictionary');
 
 function copyDir(src, dest) {
   if (!fs.existsSync(src)) return;
@@ -49,9 +47,6 @@ async function main() {
   printSchemaWarnings(schemaIssues, { githubActions: process.env.GITHUB_ACTIONS === 'true' });
   const schemaReport = writeSchemaReport(schemaIssues);
   if (schemaIssues.length) console.log(`Schema report: ${schemaReport}`);
-
-  writeCorpusDictionary(config);
-  await writeSanskritDictionary();
 
   warnMissingThumbs(config);
 
