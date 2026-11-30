@@ -169,11 +169,15 @@ function stripBhajanCardOmFrame(html) {
     .replace(/\s*<div class="om-frame__ring"[\s\S]*?(?=<header class="bhajan-card__head")/g, '\n  ');
 }
 
+const PDF_BHAJAN_END_HTML =
+  '<div class="pdf-bhajan-end" aria-hidden="true"><span class="pdf-bhajan-end__symbol">॥ ❖ ❖ ❖ ❖ ❖ ॥</span></div>';
+
 function renderPdfBhajanCard(b, section, index, showSwarachitBadge) {
   let html = renderBhajanCard(b, section, index, showSwarachitBadge);
   html = html.replace(/\s*<a class="bhajan-card__to-(?:index|sthayi)"[^>]*>[\s\S]*?<\/a>/g, '');
   html = html.replace('class="bhajan-badge"', 'class="bhajan-badge pdf-bhajan-badge"');
   html = stripBhajanCardOmFrame(html);
+  html = html.replace(/<\/article>\s*$/, `  ${PDF_BHAJAN_END_HTML}\n</article>`);
   return html;
 }
 

@@ -48,7 +48,7 @@
   );
   --pdf-thumb-aspect: 352 / 761;
   --pdf-frame-ring-inset: 4mm;
-  --pdf-content-pad-top: 10mm;
+  --pdf-content-pad-top: 15mm;
   --pdf-content-pad-x: 9mm;
   --pdf-content-pad-bottom: 10mm;
   --pdf-flow-pad-top: 9mm;
@@ -485,13 +485,29 @@ section.pdf-banner-page {
   right: 0;
 }
 
-/* Opaque front matter — no ॐ frame visible on cover / landing / banners */
+/* Opaque front matter — no ॐ frame or running header visible on cover / landing / banners */
 .pdf-cover,
 .pdf-landing,
 section.pdf-banner-page {
   position: relative;
   z-index: 8;
   background-color: var(--pdf-surface);
+}
+
+/* Per-page running section header — matches footer page-number typography (9pt, muted) */
+.pdf-section-running-head {
+  position: fixed;
+  top: 8.5mm;
+  left: var(--pdf-content-pad-x);
+  right: var(--pdf-content-pad-x);
+  z-index: 5;
+  text-align: center;
+  font-family: var(--pdf-font);
+  font-size: 9pt;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--pdf-muted);
+  pointer-events: none;
 }
 
 .pdf-cover,
@@ -634,8 +650,36 @@ section.pdf-banner-page {
 }
 
 .pdf-bhajan-list .bhajan-card + .bhajan-card {
-  margin-top: 1.1rem;
-  padding-top: calc(var(--pdf-flow-pad-top) + 0.55rem);
+  margin-top: 0.9rem;
+  padding-top: calc(var(--pdf-flow-pad-top) + 0.35rem);
+}
+
+.pdf-bhajan-end {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+  page-break-before: avoid;
+  break-before: avoid-page;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.pdf-bhajan-end::before,
+.pdf-bhajan-end::after {
+  content: "";
+  flex: 1;
+  max-width: 5.5rem;
+  height: 1px;
+  background: var(--pdf-border);
+}
+
+.pdf-bhajan-end__symbol {
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: var(--pdf-accent);
+  white-space: nowrap;
 }
 
 .pdf-bhajan-list .bhajan-card__head {
