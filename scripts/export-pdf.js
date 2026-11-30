@@ -12,6 +12,11 @@ const { createPdfAssetResolver } = require('./lib/pdf-assets');
 const { buildPdfWatermarks } = require('./lib/pdf-watermark');
 const { renderFrontMatterChunk, renderSectionChunk } = require('./lib/pdf-chunk-render');
 const { launchPrintBrowser, printChunkBatch } = require('./lib/pdf-chunk-print');
+const {
+  resolveSectionPageLabels,
+  renderHeaderBadgePdf,
+  stampSectionHeaderBadges,
+} = require('./lib/pdf-chunk-header');
 const { mergePdfChunks } = require('./lib/pdf-merge');
 
 const OUT_DIR = path.join(ROOT, 'output');
@@ -50,6 +55,7 @@ async function main() {
 
   const jobs = [];
   const chunkPdfPaths = [];
+  const sectionChunks = [];
 
   const frontHtml = renderFrontMatterChunk(config, sectionPayloads, resolveAsset, {
     uniqueCount,
@@ -62,11 +68,14 @@ async function main() {
   sectionPayloads.forEach(({ section, bhajans }, i) => {
     const slug = section.slug || `section-${i}`;
     const name = `${String(i + 1).padStart(2, '0')}-${slug}`;
-    const html = renderSectionChunk(section, bhajans, resolveAsset, watermarkBySlug);
+    const html = renderSectionChunk(section, bhajans, resolveAsset, watermarkBySlug, {
+      siteIcon: config.site_icon,
+    });
     const htmlPath = writeChunkHtml(name, html);
     const pdfPathChunk = path.join(CHUNKS_DIR, `${name}.pdf`);
     jobs.push({ htmlPath, pdfPath: pdfPathChunk, label: section.title });
     chunkPdfPaths.push(pdfPathChunk);
+    sectionChunks.push({ pdfPath: pdfPathChunk, section, bhajans });
   });
 
   const t0 = Date.now();
@@ -74,6 +83,25 @@ async function main() {
   try {
     console.log(`Printing ${jobs.length} chunks…`);
     await printChunkBatch(browser, jobs);
+
+    console.log('Resolving section page headers…');
+    const uniqueLabels = new Set();
+    const labelsByChunk = [];
+    for (const chunk of sectionChunks) {
+      const labels = await resolveSectionPageLabels(chunk.pdfPath, chunk.section, chunk.bhajans);
+      labelsByChunk.push({ pdfPath: chunk.pdfPath, labels });
+      for (const l of labels) {
+        if (l) uniqueLabels.add(l);
+      }
+    }
+
+    const { pdfBytes: badgePdfBytes, indexMap: badgeIndexMap } = await renderHeaderBadgePdf(
+      browser,
+      [...uniqueLabels],
+    );
+    for (const { pdfPath: chunkPath, labels } of labelsByChunk) {
+      await stampSectionHeaderBadges(chunkPath, labels, badgePdfBytes, badgeIndexMap);
+    }
   } finally {
     await browser.close();
   }

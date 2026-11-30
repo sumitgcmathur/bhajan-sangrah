@@ -169,15 +169,17 @@ function stripBhajanCardOmFrame(html) {
     .replace(/\s*<div class="om-frame__ring"[\s\S]*?(?=<header class="bhajan-card__head")/g, '\n  ');
 }
 
-const PDF_BHAJAN_END_HTML =
-  '<div class="pdf-bhajan-end" aria-hidden="true"><span class="pdf-bhajan-end__symbol">॥ ❖ ❖ ❖ ❖ ❖ ॥</span></div>';
+function renderPdfBhajanEndHtml(id) {
+  const idAttr = id ? ` id="${escapeHtml(id)}-end"` : '';
+  return `<div class="pdf-bhajan-end"${idAttr} aria-hidden="true"><span class="pdf-bhajan-end__symbol">॥ ❖ ❖ ❖ ❖ ❖ ॥</span></div>`;
+}
 
 function renderPdfBhajanCard(b, section, index, showSwarachitBadge) {
   let html = renderBhajanCard(b, section, index, showSwarachitBadge);
   html = html.replace(/\s*<a class="bhajan-card__to-(?:index|sthayi)"[^>]*>[\s\S]*?<\/a>/g, '');
   html = html.replace('class="bhajan-badge"', 'class="bhajan-badge pdf-bhajan-badge"');
   html = stripBhajanCardOmFrame(html);
-  html = html.replace(/<\/article>\s*$/, `  ${PDF_BHAJAN_END_HTML}\n</article>`);
+  html = html.replace(/<\/article>\s*$/, `  ${renderPdfBhajanEndHtml(b.id)}\n</article>`);
   return html;
 }
 
@@ -219,6 +221,11 @@ function renderPdfSectionContent(section, bhajans, resolveAsset) {
       .join('\n')}</div>`;
   }
 
+  const endProbes = bhajans
+    .filter((b) => b.id)
+    .map((b) => `<a href="#${escapeHtml(b.id)}-end">.</a>`)
+    .join('');
+
   return `<section class="pdf-section" id="${secId}">
   <div class="pdf-section__content">
   <div class="pdf-section-intro">
@@ -226,6 +233,7 @@ function renderPdfSectionContent(section, bhajans, resolveAsset) {
     <h1 class="pdf-section__title">${escapeHtml(section.title)}</h1>
   </header>
   ${renderPdfSectionIndex(section, bhajans)}
+  ${endProbes ? `<div class="pdf-end-probes" aria-hidden="true">${endProbes}</div>` : ''}
   </div>
   ${articlesHtml}
   </div>

@@ -52,6 +52,7 @@ function createEmbeddedAssetResolver() {
  */
 async function createPdfAssetResolver(config, sectionPayloads) {
   const relPaths = new Set();
+  if (config.site_icon) relPaths.add(normRel(config.site_icon));
   if (config.home_banner) relPaths.add(normRel(config.home_banner));
   for (const { section } of sectionPayloads) {
     if (section.banner) relPaths.add(normRel(section.banner));

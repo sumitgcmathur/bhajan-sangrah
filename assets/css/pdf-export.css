@@ -48,7 +48,7 @@
   );
   --pdf-thumb-aspect: 352 / 761;
   --pdf-frame-ring-inset: 4mm;
-  --pdf-content-pad-top: 15mm;
+  --pdf-content-pad-top: 17mm;
   --pdf-content-pad-x: 9mm;
   --pdf-content-pad-bottom: 10mm;
   --pdf-flow-pad-top: 9mm;
@@ -494,20 +494,45 @@ section.pdf-banner-page {
   background-color: var(--pdf-surface);
 }
 
-/* Per-page running section header — matches footer page-number typography (9pt, muted) */
+/* Per-page running section header — mirrors website .section-scroll-header */
 .pdf-section-running-head {
   position: fixed;
-  top: 8.5mm;
+  top: 8.2mm;
   left: var(--pdf-content-pad-x);
   right: var(--pdf-content-pad-x);
+  height: 6.8mm;
+  box-sizing: border-box;
   z-index: 5;
-  text-align: center;
-  font-family: var(--pdf-font);
-  font-size: 9pt;
-  font-weight: 400;
-  line-height: 1.25;
-  color: var(--pdf-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 2.5mm;
+  background: var(--pdf-surface);
+  border-bottom: 1px solid var(--pdf-border);
+  box-shadow: 0 1px 4px var(--pdf-accent-glow);
   pointer-events: none;
+}
+
+.pdf-section-running-head__icon {
+  display: block;
+  width: 4.2mm;
+  height: 4.2mm;
+  border-radius: 0.6mm;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.pdf-section-running-head__title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--pdf-font);
+  font-size: 9.5pt;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--pdf-accent-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pdf-cover,
@@ -680,6 +705,19 @@ section.pdf-banner-page {
   letter-spacing: 0.08em;
   color: var(--pdf-accent);
   white-space: nowrap;
+}
+
+.pdf-end-probes {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  font-size: 1px;
+  line-height: 1;
 }
 
 .pdf-bhajan-list .bhajan-card__head {
