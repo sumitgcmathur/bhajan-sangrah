@@ -3,6 +3,7 @@ const { PDFDocument, PDFName, PDFArray, PDFDict } = require('pdf-lib');
 const { toDevaNum } = require('./lyrics-structure');
 const { sectionCountUnit } = require('./sections');
 const { escapeHtml } = require('./template');
+const { assignBhajanIds } = require('./pdf-template');
 const { PDF_PAGE, PDF_RENDER_TIMEOUT_MS } = require('./pdf-page-spec');
 
 const BADGE_WIDTH_MM = 28;
@@ -44,7 +45,8 @@ function stripEndProbeLinks(doc, destsDict) {
  * for each page (first bhajan visible on that page, including continuations).
  */
 async function resolveSectionPageLabels(chunkPdfPath, section, bhajans) {
-  if (!bhajans.length) return [];
+  const orderedBhajans = assignBhajanIds(section, bhajans);
+  if (!orderedBhajans.length) return [];
   const bytes = fs.readFileSync(chunkPdfPath);
   const doc = await PDFDocument.load(bytes);
   const pages = doc.getPages();
@@ -53,7 +55,7 @@ async function resolveSectionPageLabels(chunkPdfPath, section, bhajans) {
 
   const ranges = [];
   if (dests instanceof PDFDict) {
-    bhajans.forEach((b, i) => {
+    orderedBhajans.forEach((b, i) => {
       if (!b.id) return;
       const startArr = dests.lookup(PDFName.of(b.id));
       const endArr = dests.lookup(PDFName.of(`${b.id}-end`));
@@ -75,7 +77,7 @@ async function resolveSectionPageLabels(chunkPdfPath, section, bhajans) {
   fs.writeFileSync(chunkPdfPath, await doc.save());
 
   const firstContentPage = section.banner ? 1 : 0;
-  const totalDeva = toDevaNum(bhajans.length);
+  const totalDeva = toDevaNum(orderedBhajans.length);
   const fallbackLabel = `${totalDeva} ${sectionCountUnit(section)}`;
 
   const labelsByPage = [];

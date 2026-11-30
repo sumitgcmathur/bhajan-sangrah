@@ -331,6 +331,7 @@ module.exports = {
   renderPdfBannerFill,
   renderPdfBannerPage,
   resolvePdfAsset,
+  assignBhajanIds,
   sectionAnchorId,
   pathToFileURL,
   assetFileURL,
