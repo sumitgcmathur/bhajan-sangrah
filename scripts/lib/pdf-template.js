@@ -156,7 +156,7 @@ function renderPdfBannerFill(assets, alt) {
 
 function renderPdfBannerPage(section, resolveAsset) {
   if (!section.banner) return '';
-  const assets = resolvePdfAsset(resolveAsset, section.banner, { section });
+  const assets = resolvePdfAsset(resolveAsset, section.banner);
   if (!assets.full) return '';
   return `<section class="pdf-banner-page" aria-label="${escapeHtml(section.title)}">
   ${renderPdfBannerFill(assets, section.title)}
