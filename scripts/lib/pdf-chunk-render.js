@@ -86,7 +86,10 @@ function renderBannersChunk(sectionPayloads, resolveAsset) {
 function renderSectionChunk(section, bhajans, resolveAsset, watermarkBySlug = {}) {
   const watermarkUrl = section.banner ? watermarkBySlug[section.slug] || '' : '';
   const body = renderPdfSectionContent(section, bhajans, resolveAsset);
-  return wrapChunkDocument(`${section.title} — PDF`, body, { watermarkUrl });
+  return wrapChunkDocument(`${section.title} — PDF`, body, {
+    watermarkUrl,
+    extraBodyClass: 'pdf-export--section',
+  });
 }
 
 module.exports = {

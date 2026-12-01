@@ -13,6 +13,12 @@
   background: #faf6f0;
 }
 
+@page section {
+  size: A4;
+  margin: 0;
+  background: #faf6f0;
+}
+
 /* Palette aligned with assets/css/site.css (light theme) */
 :root {
   --pdf-font: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', sans-serif;
@@ -538,7 +544,24 @@ section.pdf-banner-page {
   box-decoration-break: clone;
 }
 
-/* Index stays together; never open a section mid-page */
+.pdf-export--section {
+  page: section;
+}
+
+.pdf-export--section .pdf-page-frame {
+  top: var(--pdf-page-margin-top);
+  right: var(--pdf-page-margin-x);
+  bottom: var(--pdf-page-margin-bottom);
+  left: var(--pdf-page-margin-x);
+}
+
+.pdf-export--section .pdf-section__content {
+  padding: calc(var(--pdf-page-margin-top) + var(--pdf-content-pad-top))
+    calc(var(--pdf-page-margin-x) + var(--pdf-content-pad-x))
+    calc(var(--pdf-page-margin-bottom) + var(--pdf-content-pad-bottom));
+}
+
+/* Section index stays together; never open a section mid-page */
 .pdf-section-intro {
   page-break-inside: avoid;
   break-inside: avoid-page;
