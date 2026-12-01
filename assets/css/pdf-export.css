@@ -383,15 +383,6 @@ section.pdf-banner-page .pdf-banner__img {
   color: var(--pdf-accent);
 }
 
-.pdf-section__title {
-  font-size: 2rem;
-  font-weight: 700;
-  margin: 0;
-  color: var(--pdf-accent-dark);
-  letter-spacing: 0.02em;
-  line-height: 1.25;
-}
-
 .pdf-index__badge {
   font-size: 0.78em;
   font-weight: 500;
@@ -547,22 +538,10 @@ section.pdf-banner-page {
   box-decoration-break: clone;
 }
 
-/* Section title + index stay together; never open a section mid-page */
+/* Index stays together; never open a section mid-page */
 .pdf-section-intro {
   page-break-inside: avoid;
   break-inside: avoid-page;
-  page-break-after: avoid;
-  break-after: avoid-page;
-}
-
-.pdf-section__head {
-  margin: 0 0 1rem;
-  padding: 0.85rem 0.95rem 0.9rem;
-  border: 2px solid var(--pdf-border);
-  border-left: 8px solid var(--pdf-accent);
-  border-radius: 0.4rem;
-  background: linear-gradient(135deg, var(--pdf-accent-soft) 0%, var(--pdf-surface) 72%);
-  text-align: center;
   page-break-after: avoid;
   break-after: avoid-page;
 }

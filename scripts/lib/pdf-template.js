@@ -229,9 +229,6 @@ function renderPdfSectionContent(section, bhajans, resolveAsset) {
   return `<section class="pdf-section" id="${secId}">
   <div class="pdf-section__content">
   <div class="pdf-section-intro">
-  <header class="pdf-section__head">
-    <h1 class="pdf-section__title">${escapeHtml(section.title)}</h1>
-  </header>
   ${renderPdfSectionIndex(section, bhajans)}
   ${endProbes ? `<div class="pdf-end-probes" aria-hidden="true">${endProbes}</div>` : ''}
   </div>
