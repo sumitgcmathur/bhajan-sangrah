@@ -946,3 +946,89 @@ textarea {
   padding: 2rem 0;
   color: var(--muted);
 }
+
+.btn-sm {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+.section-manage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+.manage-sections-main {
+  max-width: 44rem;
+}
+
+.sec-manage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sec-manage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sec-manage-row:last-child {
+  border-bottom: none;
+}
+
+.sec-manage-row__num {
+  flex: 0 0 1.65rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: right;
+}
+
+.sec-manage-row__info {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.sec-manage-row__title {
+  display: block;
+  font-weight: 600;
+  color: var(--accent-dark);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sec-manage-row__title:hover {
+  text-decoration: underline;
+}
+
+.sec-manage-row__slug {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.sec-manage-row__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+}
+
+.sec-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}

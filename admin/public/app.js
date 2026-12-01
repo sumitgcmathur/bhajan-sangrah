@@ -27,6 +27,15 @@ const state = {
   pageBusy: false,
   pageBusyMessage: '',
   sectionOrderBusy: false,
+  manageSections: {
+    orderDraft: null,
+    busy: false,
+    newTitle: '',
+    newSlug: '',
+    newGrouped: false,
+    newOrder: 'title',
+    newCountUnit: '',
+  },
   editorBaseline: null,
   editPanel: 'basic',
   replace: {
@@ -59,6 +68,7 @@ function parseRouteFromHash(hash) {
   const parts = pathPart.split('/').filter(Boolean);
 
   if (!parts.length || parts[0] === '') return { view: 'sections' };
+  if (parts[0] === 'sections') return { view: 'manage-sections' };
   if (parts[0] === 'replace') return { view: 'replace' };
 
   if (parts[0] === 'edit') {
@@ -180,6 +190,7 @@ function navigateTo(hash) {
 function buildRouteHash() {
   if (state.view === 'login' || state.view === 'loading') return '#/';
   if (state.view === 'sections') return '#/';
+  if (state.view === 'manage-sections') return '#/sections';
   if (state.view === 'replace') return '#/replace';
   if (state.view === 'bhajans' && state.section?.slug) {
     return `#/s/${encodeURIComponent(state.section.slug)}`;
@@ -251,6 +262,14 @@ async function applyRouteFromHash() {
   if (route.view === 'sections') {
     state.view = 'sections';
     state.error = null;
+    render();
+    return;
+  }
+
+  if (route.view === 'manage-sections') {
+    state.manageSections.orderDraft = null;
+    state.error = null;
+    state.view = 'manage-sections';
     render();
     return;
   }
@@ -990,17 +1009,86 @@ function renderInner() {
         <label for="section-pick">Section</label>
         <select id="section-pick" class="section-pick">${options}</select>
         <button type="button" class="btn btn-primary" id="open-section" style="width:100%;margin-top:0.65rem">Open section</button>
+        <button type="button" class="btn" id="go-manage-sections" style="width:100%;margin-top:0.5rem">Manage sections (add, rename, reorder, delete)</button>
         <button type="button" class="btn" id="go-replace" style="width:100%;margin-top:0.5rem">Find &amp; replace (all YAML)</button>
       </main>`;
     document.getElementById('open-section').addEventListener('click', () => {
       const slug = document.getElementById('section-pick').value;
       if (slug) navigateTo(`#/s/${encodeURIComponent(slug)}`);
     });
+    document.getElementById('go-manage-sections').addEventListener('click', () => {
+      navigateTo('#/sections');
+    });
     document.getElementById('go-replace').addEventListener('click', () => {
       navigateTo('#/replace');
     });
     bindTopbar();
     bindBannerUpload('banner-upload-home', 'home');
+    attachPageBusyOverlay();
+    return;
+  }
+
+  if (state.view === 'manage-sections') {
+    const ms = state.manageSections;
+    const ordered = getOrderedSectionsForManage();
+    const orderDirty = isSectionOrderDirty();
+    const busy = ms.busy;
+    const rows = ordered
+      .map((s, i) => {
+        const upDis = busy || i === 0 ? 'disabled' : '';
+        const dnDis = busy || i === ordered.length - 1 ? 'disabled' : '';
+        const delDis = busy || state.sections.length <= 1 ? 'disabled' : '';
+        const renDis = busy ? 'disabled' : '';
+        return `<li class="sec-manage-row" data-slug="${escapeAttr(s.slug)}">
+          <span class="sec-manage-row__num">${i + 1}.</span>
+          <div class="sec-manage-row__info">
+            <a class="sec-manage-row__title" href="#/s/${encodeURIComponent(s.slug)}">${escapeHtml(s.title)}</a>
+            <span class="sec-manage-row__slug">${escapeHtml(s.slug)}</span>
+          </div>
+          <div class="sec-manage-row__tools">
+            <button type="button" class="btn btn-icon sec-move-up" data-i="${i}" aria-label="Move up" ${upDis}>↑</button>
+            <button type="button" class="btn btn-icon sec-move-down" data-i="${i}" aria-label="Move down" ${dnDis}>↓</button>
+            <button type="button" class="btn btn-sm sec-rename" data-slug="${escapeAttr(s.slug)}" ${renDis}>Rename</button>
+            <button type="button" class="btn btn-sm btn-danger sec-delete" data-slug="${escapeAttr(s.slug)}" ${delDis}>Delete</button>
+          </div>
+        </li>`;
+      })
+      .join('');
+    app.innerHTML = `
+      ${topbar('Manage sections', 'sections')}
+      <main class="manage-sections-main">
+        ${state.error ? `<p class="err">${escapeHtml(state.error)}</p>` : ''}
+        <section class="form-section">
+          <h2>Add new section</h2>
+          <label for="new-sec-title">Section title (Hindi)</label>
+          <input type="text" id="new-sec-title" ${HI_FIELD} value="${escapeAttr(ms.newTitle)}" placeholder="e.g. संत भजन" ${busy ? 'disabled' : ''}>
+          <label for="new-sec-slug">URL slug</label>
+          <input type="text" id="new-sec-slug" value="${escapeAttr(ms.newSlug)}" placeholder="e.g. sant (lowercase letters, numbers, hyphens)" ${busy ? 'disabled' : ''}>
+          <label for="new-sec-order">Bhajan index on site</label>
+          <select id="new-sec-order" ${busy ? 'disabled' : ''}>
+            <option value="title" ${ms.newOrder !== 'file' ? 'selected' : ''}>Title order (देवनागरी)</option>
+            <option value="file" ${ms.newOrder === 'file' ? 'selected' : ''}>Filename order (001-, 002-…)</option>
+          </select>
+          <label for="new-sec-count-unit">Count unit (optional)</label>
+          <input type="text" id="new-sec-count-unit" ${HI_FIELD} value="${escapeAttr(ms.newCountUnit)}" placeholder="Default: भजन (e.g. गीत)" ${busy ? 'disabled' : ''}>
+          <div class="check-row">
+            <input type="checkbox" id="new-sec-grouped" ${ms.newGrouped ? 'checked' : ''} ${busy ? 'disabled' : ''}>
+            <label for="new-sec-grouped">Group bhajans by subsection (<code>group:</code>)</label>
+          </div>
+          <button type="button" class="btn btn-primary" id="add-section-btn" style="width:100%;margin-top:0.4rem" ${busy ? 'disabled' : ''}>+ Add section</button>
+        </section>
+        <section class="form-section">
+          <h2>Sections order &amp; actions</h2>
+          <p class="hint" style="margin-bottom:0.65rem">Use ↑ / ↓ to reorder, then tap <strong>Save order</strong>. Changes commit to <code>main</code>.</p>
+          <ul class="sec-manage-list">${rows}</ul>
+          <div class="sec-order-actions">
+            <button type="button" class="btn btn-primary" id="save-section-order" ${!orderDirty || busy ? 'disabled' : ''}>Save order</button>
+            <button type="button" class="btn" id="reset-section-order" ${!orderDirty || busy ? 'disabled' : ''}>Reset</button>
+          </div>
+        </section>
+      </main>`;
+    bindTopbar();
+    bindManageSectionsView();
     attachPageBusyOverlay();
     return;
   }
@@ -1054,8 +1142,9 @@ function renderInner() {
     const bhajanOrder = state.section?.bhajan_order === 'file' ? 'file' : 'title';
     const orderBusy = state.sectionOrderBusy;
     const secSlug = state.section?.slug || '';
-    const secIcon = state.section?.banner || `assets/icons/${secSlug}.jpg`;
-    const secThumb = secSlug ? `assets/banners/${secSlug}.jpg` : '';
+    const secIcon = state.section?.banner || '';
+    const secThumb = state.section?.banner && secSlug ? `assets/banners/${secSlug}.jpg` : '';
+    const canDeleteSec = state.sections.length > 1;
     app.innerHTML = `
       ${topbar(state.section.title, 'sections')}
       <main>
@@ -1077,6 +1166,10 @@ function renderInner() {
             ${orderBusy ? '<span class="spinner" aria-hidden="true"></span>' : ''}
           </div>
           <p class="hint section-order-hint">Controls numbering on the public section page. Rebuild deploys after commit to <code>main</code>.</p>
+          <div class="section-manage-actions">
+            <button type="button" class="btn btn-sm" id="rename-this-section">Rename section</button>
+            <button type="button" class="btn btn-sm btn-danger" id="delete-this-section" ${canDeleteSec ? '' : 'disabled'}>Delete section</button>
+          </div>
         </div>
         <button type="button" class="btn btn-primary" id="add-bhajan" style="width:100%;margin-bottom:0.75rem">+ New bhajan</button>
         ${state.bhajans.map((b) => `
@@ -1088,6 +1181,12 @@ function renderInner() {
     document.getElementById('add-bhajan').addEventListener('click', () => {
       if (!state.section?.slug) return;
       navigateTo(`#/s/${encodeURIComponent(state.section.slug)}/new`);
+    });
+    document.getElementById('rename-this-section')?.addEventListener('click', () => {
+      if (state.section) renameSectionFlow(state.section);
+    });
+    document.getElementById('delete-this-section')?.addEventListener('click', () => {
+      if (state.section) deleteSectionFlow(state.section, state.bhajans.length);
     });
     document.getElementById('section-bhajan-order')?.addEventListener('change', async (e) => {
       const select = e.target;
@@ -1752,6 +1851,253 @@ async function saveSectionBhajanOrder(order) {
     render();
   } catch (e) {
     state.sectionOrderBusy = false;
+    state.error = e.message;
+    render();
+  }
+}
+
+function getOrderedSectionsForManage() {
+  const bySlug = new Map(state.sections.map((s) => [s.slug, s]));
+  const draft = state.manageSections.orderDraft;
+  if (!Array.isArray(draft) || draft.length !== state.sections.length) {
+    return state.sections;
+  }
+  const resolved = draft.map((slug) => bySlug.get(slug)).filter(Boolean);
+  return resolved.length === state.sections.length ? resolved : state.sections;
+}
+
+function isSectionOrderDirty() {
+  const draft = state.manageSections.orderDraft;
+  if (!Array.isArray(draft) || draft.length !== state.sections.length) return false;
+  return state.sections.some((s, i) => s.slug !== draft[i]);
+}
+
+function readNewSectionForm() {
+  const ms = state.manageSections;
+  ms.newTitle = document.getElementById('new-sec-title')?.value ?? '';
+  ms.newSlug = document.getElementById('new-sec-slug')?.value ?? '';
+  ms.newOrder = document.getElementById('new-sec-order')?.value === 'file' ? 'file' : 'title';
+  ms.newCountUnit = document.getElementById('new-sec-count-unit')?.value ?? '';
+  ms.newGrouped = Boolean(document.getElementById('new-sec-grouped')?.checked);
+}
+
+function moveSectionDraft(index, delta) {
+  const ordered = getOrderedSectionsForManage();
+  const nextIdx = index + delta;
+  if (nextIdx < 0 || nextIdx >= ordered.length) return;
+  const slugs = ordered.map((s) => s.slug);
+  [slugs[index], slugs[nextIdx]] = [slugs[nextIdx], slugs[index]];
+  state.manageSections.orderDraft = slugs;
+  readNewSectionForm();
+  render();
+}
+
+function bindManageSectionsView() {
+  document.querySelectorAll('.sec-move-up').forEach((btn) => {
+    btn.addEventListener('click', () => moveSectionDraft(Number(btn.dataset.i), -1));
+  });
+  document.querySelectorAll('.sec-move-down').forEach((btn) => {
+    btn.addEventListener('click', () => moveSectionDraft(Number(btn.dataset.i), 1));
+  });
+  document.getElementById('reset-section-order')?.addEventListener('click', () => {
+    readNewSectionForm();
+    state.manageSections.orderDraft = null;
+    render();
+  });
+  document.getElementById('save-section-order')?.addEventListener('click', saveSectionOrder);
+  document.getElementById('add-section-btn')?.addEventListener('click', addSectionFlow);
+
+  document.querySelectorAll('.sec-rename').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sec = state.sections.find((s) => s.slug === btn.dataset.slug);
+      if (sec) renameSectionFlow(sec);
+    });
+  });
+  document.querySelectorAll('.sec-delete').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sec = state.sections.find((s) => s.slug === btn.dataset.slug);
+      if (sec) deleteSectionFlow(sec);
+    });
+  });
+}
+
+async function addSectionFlow() {
+  readNewSectionForm();
+  const ms = state.manageSections;
+  const title = ms.newTitle.trim();
+  const slug = ms.newSlug.trim().toLowerCase();
+  const countUnit = ms.newCountUnit.trim();
+  ms.newSlug = slug;
+  state.error = null;
+
+  if (!title) {
+    state.error = 'Section title is required.';
+    render();
+    return;
+  }
+  if (!/^[a-z0-9][a-z0-9-]{0,48}$/.test(slug)) {
+    state.error = 'Slug must use lowercase letters, numbers, or hyphens (e.g. sant).';
+    render();
+    return;
+  }
+  if (!confirm(`Add section “${title}” (${slug}) and commit to main?`)) return;
+
+  ms.busy = true;
+  setPageBusy('Adding section…');
+  render();
+  try {
+    const data = await api('/api/sections', {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        slug,
+        grouped: ms.newGrouped,
+        bhajan_order: ms.newOrder,
+        count_unit: countUnit,
+      }),
+    });
+    state.sections = data.sections || state.sections;
+    if (Array.isArray(ms.orderDraft)) {
+      ms.orderDraft = [...ms.orderDraft, slug];
+    }
+    ms.newTitle = '';
+    ms.newSlug = '';
+    ms.newGrouped = false;
+    ms.newOrder = 'title';
+    ms.newCountUnit = '';
+    ms.busy = false;
+    clearPageBusy();
+    render();
+  } catch (e) {
+    ms.busy = false;
+    clearPageBusy();
+    state.error = e.message;
+    render();
+  }
+}
+
+async function saveSectionOrder() {
+  if (!isSectionOrderDirty()) return;
+  const order = state.manageSections.orderDraft;
+  if (!confirm('Save new section order and commit to main?\n\nThe public site will rebuild with this order.')) {
+    return;
+  }
+  state.manageSections.busy = true;
+  state.error = null;
+  setPageBusy('Saving section order…');
+  render();
+  try {
+    const data = await api('/api/sections', {
+      method: 'PATCH',
+      body: JSON.stringify({ order }),
+    });
+    state.sections = data.sections || state.sections;
+    state.manageSections.orderDraft = null;
+    state.manageSections.busy = false;
+    clearPageBusy();
+    render();
+  } catch (e) {
+    state.manageSections.busy = false;
+    clearPageBusy();
+    state.error = e.message;
+    render();
+  }
+}
+
+async function renameSectionFlow(sec) {
+  if (state.view === 'manage-sections') readNewSectionForm();
+  const next = prompt(`Rename section “${sec.title}” (${sec.slug}):`, sec.title);
+  if (next === null) return;
+  const title = next.trim();
+  if (!title || title === sec.title) return;
+
+  state.manageSections.busy = true;
+  state.error = null;
+  setPageBusy('Renaming section…');
+  render();
+  try {
+    const data = await api('/api/sections', {
+      method: 'PATCH',
+      body: JSON.stringify({ slug: sec.slug, title }),
+    });
+    state.sections = data.sections || state.sections;
+    if (state.section?.slug === sec.slug && data.section) {
+      state.section = { ...state.section, ...data.section };
+    }
+    state.manageSections.busy = false;
+    clearPageBusy();
+    render();
+  } catch (e) {
+    state.manageSections.busy = false;
+    clearPageBusy();
+    state.error = e.message;
+    render();
+  }
+}
+
+async function deleteSectionFlow(sec, knownCount = null) {
+  if (state.sections.length <= 1) return;
+  if (state.view === 'manage-sections') readNewSectionForm();
+
+  let count = knownCount;
+  if (count == null) {
+    state.manageSections.busy = true;
+    state.error = null;
+    setPageBusy('Checking section…');
+    render();
+    try {
+      const info = await api(`/api/bhajans?section=${encodeURIComponent(sec.slug)}`);
+      count = (info.bhajans || []).length;
+    } catch (e) {
+      state.manageSections.busy = false;
+      clearPageBusy();
+      state.error = e.message;
+      render();
+      return;
+    }
+    state.manageSections.busy = false;
+    clearPageBusy();
+    render();
+  }
+
+  const bhajanNote =
+    count > 0
+      ? `This will permanently delete ${count} bhajan file(s) in content/${sec.folder || sec.slug}/ and its banner assets.`
+      : 'This section has 0 bhajans.';
+  if (
+    !confirm(
+      `Delete section “${sec.title}” (${sec.slug})?\n\n${bhajanNote}\n\nCommits directly to main.`,
+    )
+  ) {
+    return;
+  }
+
+  state.manageSections.busy = true;
+  state.error = null;
+  setPageBusy('Deleting section…');
+  render();
+  try {
+    const data = await api(`/api/sections?slug=${encodeURIComponent(sec.slug)}`, {
+      method: 'DELETE',
+    });
+    state.sections = data.sections || state.sections.filter((s) => s.slug !== sec.slug);
+    if (Array.isArray(state.manageSections.orderDraft)) {
+      state.manageSections.orderDraft = state.manageSections.orderDraft.filter(
+        (slug) => slug !== sec.slug,
+      );
+    }
+    state.manageSections.busy = false;
+    clearPageBusy();
+    if (state.section?.slug === sec.slug) {
+      state.section = null;
+      state.bhajans = [];
+      navigateTo('#/');
+    } else {
+      render();
+    }
+  } catch (e) {
+    state.manageSections.busy = false;
+    clearPageBusy();
     state.error = e.message;
     render();
   }

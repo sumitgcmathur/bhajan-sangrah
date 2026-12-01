@@ -104,6 +104,14 @@ The left sidebar stays text-only (section menu icons are not shown on the public
 
 If `home_banner` is missing in `sections.yaml`, the first landing upload sets the default path. GitHub Actions rebuilds the public site after each commit.
 
+## Manage sections
+
+From **Sections**, open **Manage sections** (`#/sections`):
+
+- **Add new section** — enter Hindi title, URL slug, optional index order, count unit, and grouping; updates `content/sections.yaml`. Upload a banner image later from that section’s page (`#/s/{slug}`).
+- **Reorder sections** — use `↑` / `↓` and tap **Save order**; updates `content/sections.yaml` (sidebar, home grid, and PDF order).
+- **Rename / Delete section** — available per row in **Manage sections** and on each section’s page (`#/s/{slug}`). Renaming updates `content/sections.yaml` (and matching `group:` fields in `content/swarachit/`). Deleting removes the section entry, its `content/{folder}/` bhajan files, and unshared banner assets in one atomic commit on `main`.
+
 ## Find & replace (all bhajan YAML)
 
 From the **Sections** screen, open **Find & replace (all YAML)**.
@@ -121,6 +129,7 @@ Navigation uses the **hash** in the address bar so reload and back/forward keep 
 | URL hash | Screen |
 |----------|--------|
 | `#/` | Section picker (home) |
+| `#/sections` | Manage sections (add, rename, reorder, delete) |
 | `#/s/{slug}` | Bhajan list for that section |
 | `#/s/{slug}/new` | New bhajan editor |
 | `#/edit?p=content/…` | Edit existing file |

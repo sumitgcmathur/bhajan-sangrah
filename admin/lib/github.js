@@ -102,6 +102,59 @@ async function listDir(dirPath, token) {
   }
 }
 
+/**
+ * Commit multiple text updates and/or file deletions in one atomic Git commit on `branch`.
+ * @param {{ updates?: Array<{path: string, content: string}>, deletes?: string[], message: string, branch?: string }} opts
+ */
+async function commitTreeChanges({ updates = [], deletes = [], message, branch = 'main' }, token) {
+  const ref = await ghFetch(`/git/ref/heads/${encodeURIComponent(branch)}`, token);
+  const baseCommitSha = ref.object?.sha;
+  if (!baseCommitSha) throw new Error(`Branch ref not found: ${branch}`);
+
+  const baseCommit = await ghFetch(`/git/commits/${baseCommitSha}`, token);
+  const baseTreeSha = baseCommit.tree?.sha;
+  if (!baseTreeSha) throw new Error('Base tree SHA missing');
+
+  const tree = [
+    ...updates.map(({ path: filePath, content }) => ({
+      path: filePath,
+      mode: '100644',
+      type: 'blob',
+      content: String(content),
+    })),
+    ...deletes.map((filePath) => ({
+      path: filePath,
+      mode: '100644',
+      type: 'blob',
+      sha: null,
+    })),
+  ];
+
+  const newTree = await ghFetch('/git/trees', token, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ base_tree: baseTreeSha, tree }),
+  });
+
+  const newCommit = await ghFetch('/git/commits', token, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message,
+      tree: newTree.sha,
+      parents: [baseCommitSha],
+    }),
+  });
+
+  await ghFetch(`/git/refs/heads/${encodeURIComponent(branch)}`, token, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sha: newCommit.sha }),
+  });
+
+  return { sha: newCommit.sha };
+}
+
 async function exchangeCode(code) {
   const clientId = process.env.GITHUB_CLIENT_ID;
   const clientSecret = process.env.GITHUB_CLIENT_SECRET;
@@ -143,6 +196,7 @@ module.exports = {
   putFileBinary,
   deleteFile,
   listDir,
+  commitTreeChanges,
   exchangeCode,
   getGitHubUser,
 };
