@@ -87,3 +87,8 @@ sections:
     banner: assets/icons/mantra.jpg
     bhajan_order: file
     count_unit: गीत
+  - slug: 1
+    folder: 1
+    google_path: 1
+    title: Test
+    count_unit: Qqq
