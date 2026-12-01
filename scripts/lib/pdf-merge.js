@@ -23,16 +23,22 @@ async function stampPageNumbers(pdfDoc) {
   }
 }
 
-async function mergePdfChunks(chunkPdfPaths, outPath) {
+async function mergePdfChunks(chunkSpecs, outPath) {
   const merged = await PDFDocument.create();
+  const docCache = new Map();
 
-  for (const chunkPath of chunkPdfPaths) {
+  for (const spec of chunkSpecs) {
+    const chunkPath = typeof spec === 'string' ? spec : spec.pdfPath;
+    const requestedIndices = typeof spec === 'string' ? null : spec.pageIndices;
     if (!fs.existsSync(chunkPath)) {
       throw new Error(`Missing chunk PDF: ${chunkPath}`);
     }
-    const bytes = fs.readFileSync(chunkPath);
-    const doc = await PDFDocument.load(bytes);
-    const indices = doc.getPageIndices();
+    let doc = docCache.get(chunkPath);
+    if (!doc) {
+      doc = await PDFDocument.load(fs.readFileSync(chunkPath));
+      docCache.set(chunkPath, doc);
+    }
+    const indices = requestedIndices || doc.getPageIndices();
     const pages = await merged.copyPages(doc, indices);
     for (const page of pages) {
       merged.addPage(page);

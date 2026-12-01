@@ -10,7 +10,11 @@ const { loadSections } = require('./lib/sections');
 const { loadAllSectionPayloads } = require('./lib/pdf-payloads');
 const { createPdfAssetResolver } = require('./lib/pdf-assets');
 const { buildPdfWatermarks } = require('./lib/pdf-watermark');
-const { renderFrontMatterChunk, renderSectionChunk } = require('./lib/pdf-chunk-render');
+const {
+  renderFrontMatterChunk,
+  renderBannersChunk,
+  renderSectionChunk,
+} = require('./lib/pdf-chunk-render');
 const { launchPrintBrowser, printChunkBatch } = require('./lib/pdf-chunk-print');
 const {
   resolveSectionPageLabels,
@@ -54,7 +58,7 @@ async function main() {
   console.log(`Exporting ${sectionPayloads.length} sections, ${uniqueCount} bhajans (${listed} listings)…`);
 
   const jobs = [];
-  const chunkPdfPaths = [];
+  const mergeSpecs = [];
   const sectionChunks = [];
 
   const frontHtml = renderFrontMatterChunk(config, sectionPayloads, resolveAsset, {
@@ -63,7 +67,15 @@ async function main() {
   const frontHtmlPath = writeChunkHtml('00-front', frontHtml);
   const frontPdfPath = path.join(CHUNKS_DIR, '00-front.pdf');
   jobs.push({ htmlPath: frontHtmlPath, pdfPath: frontPdfPath, label: 'front matter' });
-  chunkPdfPaths.push(frontPdfPath);
+  mergeSpecs.push(frontPdfPath);
+
+  const { html: bannersHtml, bannerSlugs } = renderBannersChunk(sectionPayloads, resolveAsset);
+  const bannersPdfPath = path.join(CHUNKS_DIR, '00-banners.pdf');
+  if (bannerSlugs.length) {
+    const bannersHtmlPath = writeChunkHtml('00-banners', bannersHtml);
+    jobs.push({ htmlPath: bannersHtmlPath, pdfPath: bannersPdfPath, label: 'section banners' });
+  }
+  const bannerPageIdxBySlug = new Map(bannerSlugs.map((slug, idx) => [slug, idx]));
 
   sectionPayloads.forEach(({ section, bhajans }, i) => {
     const slug = section.slug || `section-${i}`;
@@ -72,7 +84,12 @@ async function main() {
     const htmlPath = writeChunkHtml(name, html);
     const pdfPathChunk = path.join(CHUNKS_DIR, `${name}.pdf`);
     jobs.push({ htmlPath, pdfPath: pdfPathChunk, label: section.title });
-    chunkPdfPaths.push(pdfPathChunk);
+
+    const bannerIdx = bannerPageIdxBySlug.get(section.slug);
+    if (bannerIdx != null) {
+      mergeSpecs.push({ pdfPath: bannersPdfPath, pageIndices: [bannerIdx] });
+    }
+    mergeSpecs.push(pdfPathChunk);
     sectionChunks.push({ pdfPath: pdfPathChunk, section, bhajans });
   });
 
@@ -112,7 +129,7 @@ async function main() {
   }
 
   console.log('Merging chunks…');
-  await mergePdfChunks(chunkPdfPaths, pdfPath);
+  await mergePdfChunks(mergeSpecs, pdfPath);
 
   const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
   console.log(`PDF export finished in ${elapsed}s → ${pdfPath}`);

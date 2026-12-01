@@ -326,6 +326,7 @@ ${toolbarScript}
 
 module.exports = {
   renderPdfDocument,
+  renderPdfSectionContent,
   renderPdfSectionChunkBody,
   renderPdfLanding,
   renderPdfBannerFill,

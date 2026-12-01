@@ -100,16 +100,11 @@ async function resolveSectionPageLabels(chunkPdfPath, section, bhajans) {
   stripEndProbeLinks(doc, dests);
   fs.writeFileSync(chunkPdfPath, await doc.save());
 
-  const firstContentPage = section.banner ? 1 : 0;
   const totalDeva = toDevaNum(orderedBhajans.length);
   const fallbackLabel = `${totalDeva} ${sectionCountUnit(section)}`;
 
   const labelsByPage = [];
   for (let p = 0; p < pages.length; p += 1) {
-    if (p < firstContentPage) {
-      labelsByPage.push(null);
-      continue;
-    }
     const active = ranges.find((r) => r.startPage <= p && p <= r.endPage);
     if (active) {
       labelsByPage.push(`${toDevaNum(active.num)} / ${totalDeva}`);

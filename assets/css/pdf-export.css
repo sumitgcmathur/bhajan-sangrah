@@ -125,11 +125,16 @@ body.pdf-export {
   font-size: 0.95rem;
 }
 
-section.pdf-banner-page {
+.pdf-export--banners section.pdf-banner-page {
   page: banner;
-  position: relative;
   height: calc(297mm - 10mm - 16mm);
   max-height: calc(297mm - 10mm - 16mm);
+}
+
+section.pdf-banner-page {
+  position: relative;
+  height: var(--pdf-page-body-height);
+  max-height: var(--pdf-page-body-height);
   min-height: 0;
   padding: 0;
   page-break-after: always;
@@ -139,6 +144,11 @@ section.pdf-banner-page {
   background: #2a1420;
   overflow: hidden;
   box-sizing: border-box;
+}
+
+section.pdf-banner-page:last-child {
+  page-break-after: auto;
+  break-after: auto;
 }
 
 section.pdf-banner-page .pdf-banner--fill {

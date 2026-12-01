@@ -6,7 +6,8 @@ const {
   resolvePdfAsset,
   renderPdfLanding,
   renderPdfBannerFill,
-  renderPdfSectionChunkBody,
+  renderPdfBannerPage,
+  renderPdfSectionContent,
 } = require('./pdf-template');
 
 function cssHref(options = {}) {
@@ -14,7 +15,7 @@ function cssHref(options = {}) {
 }
 
 function wrapChunkDocument(title, bodyHtml, options = {}) {
-  const { watermarkUrl = '', omFrame = true } = options;
+  const { watermarkUrl = '', omFrame = true, extraBodyClass = '' } = options;
   const stylesheet = options.cssHref || cssHref();
   const wm = watermarkUrl
     ? `<div class="pdf-chunk-watermark" aria-hidden="true"><img class="pdf-chunk-watermark__img" src="${watermarkUrl}" alt=""></div>`
@@ -33,7 +34,7 @@ function wrapChunkDocument(title, bodyHtml, options = {}) {
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="${stylesheet}">
 </head>
-<body class="pdf-export pdf-export--chunk${watermarkUrl ? ' pdf-export--has-chunk-watermark' : ''}">
+<body class="pdf-export pdf-export--chunk${watermarkUrl ? ' pdf-export--has-chunk-watermark' : ''}${extraBodyClass ? ` ${extraBodyClass}` : ''}">
 ${wm}
 ${om}
 ${bodyHtml}
@@ -65,14 +66,32 @@ ${renderPdfLanding(config, sectionPayloads, resolveAsset, { uniqueCount: options
   });
 }
 
+function renderBannersChunk(sectionPayloads, resolveAsset) {
+  const bannerSections = [];
+  const bodyParts = [];
+  sectionPayloads.forEach(({ section }) => {
+    const html = renderPdfBannerPage(section, resolveAsset);
+    if (!html) return;
+    bannerSections.push(section.slug);
+    bodyParts.push(html);
+  });
+  const html = wrapChunkDocument('Section banners — PDF', bodyParts.join('\n'), {
+    watermarkUrl: '',
+    omFrame: false,
+    extraBodyClass: 'pdf-export--banners',
+  });
+  return { html, bannerSlugs: bannerSections };
+}
+
 function renderSectionChunk(section, bhajans, resolveAsset, watermarkBySlug = {}) {
   const watermarkUrl = section.banner ? watermarkBySlug[section.slug] || '' : '';
-  const body = renderPdfSectionChunkBody(section, bhajans, resolveAsset);
+  const body = renderPdfSectionContent(section, bhajans, resolveAsset);
   return wrapChunkDocument(`${section.title} — PDF`, body, { watermarkUrl });
 }
 
 module.exports = {
   renderFrontMatterChunk,
+  renderBannersChunk,
   renderSectionChunk,
   wrapChunkDocument,
 };
