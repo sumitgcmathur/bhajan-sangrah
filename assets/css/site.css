@@ -339,6 +339,110 @@ body {
   outline-offset: 1px;
 }
 
+.sidebar-footer {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding: 0.45rem 0.45rem 0.55rem 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.sidebar-footer[hidden] {
+  display: none;
+}
+
+.sidebar-offline-btn {
+  position: relative;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-left: 3px solid transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+.sidebar-offline-btn .sidebar-link__body {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+}
+
+.sidebar-offline-btn__icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-offline-btn__svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.sidebar-offline-btn__svg--done {
+  display: none;
+}
+
+.sidebar-offline-btn.is-cached .sidebar-offline-btn__svg--download {
+  display: none;
+}
+
+.sidebar-offline-btn.is-cached .sidebar-offline-btn__svg--done {
+  display: block;
+}
+
+.sidebar-offline-btn__meta {
+  font-size: 0.74rem;
+  line-height: 1.25;
+  color: rgba(252, 232, 236, 0.78);
+  font-weight: 400;
+}
+
+.sidebar-offline-btn.is-cached {
+  color: var(--sidebar-active);
+  background: rgba(255, 255, 255, 0.14);
+  border-left-color: rgba(255, 255, 255, 0.75);
+}
+
+.sidebar-offline-btn.is-cached .sidebar-link__label {
+  font-weight: 600;
+}
+
+.sidebar-offline-btn.is-cached .sidebar-offline-btn__meta {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.sidebar-offline-btn.is-update {
+  background: rgba(255, 255, 255, 0.1);
+  border-left-color: rgba(255, 255, 255, 0.5);
+}
+
+.sidebar-offline-btn.is-caching {
+  cursor: progress;
+  opacity: 0.94;
+}
+
+.sidebar-offline-btn__progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: var(--offline-progress, 0%);
+  background: rgba(255, 255, 255, 0.88);
+  transition: width 0.15s ease;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sidebar-offline-btn.is-caching .sidebar-offline-btn__progress {
+  opacity: 1;
+}
+
 .mobile-bar__when-banner,
 .mobile-bar__when-index {
   display: flex;
@@ -1773,7 +1877,11 @@ body.search-panel-open {
   }
 
   body.bar-hidden .site-sidebar .sidebar-nav {
-    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0.5rem;
+  }
+
+  body.bar-hidden .site-sidebar .sidebar-footer {
+    padding-bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px));
   }
 
   .bhajan-search-backdrop {

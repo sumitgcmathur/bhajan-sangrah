@@ -77,6 +77,28 @@ function renderNav(sections, base, currentSlug, sectionCounts) {
     .join('\n');
 }
 
+function renderSidebarOfflineFooter() {
+  const downloadIcon = `<svg class="sidebar-offline-btn__svg sidebar-offline-btn__svg--download" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M12 4v10" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>
+  <path d="m7.5 10.5 4.5 4.5 4.5-4.5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18.5v-3" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+  const doneIcon = `<svg class="sidebar-offline-btn__svg sidebar-offline-btn__svg--done" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.85"/>
+  <path d="m8.5 12.2 2.4 2.4 4.8-5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+  return `<div class="sidebar-footer">
+  <button type="button" class="sidebar-link sidebar-offline-btn" id="offline-cache-btn" data-action="offline-cache" aria-live="polite">
+    <span class="sidebar-offline-btn__icon" aria-hidden="true">${downloadIcon}${doneIcon}</span>
+    <span class="sidebar-link__body">
+      <span class="sidebar-link__label" id="offline-cache-label">ऑफ़लाइन सहेजें</span>
+      <span class="sidebar-offline-btn__meta" id="offline-cache-meta">पूरा भजन संग्रह</span>
+    </span>
+    <span class="sidebar-offline-btn__progress" aria-hidden="true"></span>
+  </button>
+</div>`;
+}
+
 function renderSidebar(config, sections, base, currentSlug, sectionCounts) {
   const home = pageUrl(base, 'index.html');
   return `<aside class="site-sidebar" id="site-sidebar" aria-label="साइट मार्गदर्शन">
@@ -86,6 +108,7 @@ function renderSidebar(config, sections, base, currentSlug, sectionCounts) {
       ${renderNav(sections, base, currentSlug, sectionCounts)}
     </ul>
   </nav>
+  ${renderSidebarOfflineFooter()}
 </aside>`;
 }
 

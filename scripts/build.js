@@ -61,7 +61,6 @@ async function main() {
   );
 
   copyDir(path.join(ASSETS), path.join(DOCS, 'assets'));
-  await writePwaArtifacts(DOCS, config, base);
 
   let total = 0;
   for (const section of sections) {
@@ -92,6 +91,8 @@ async function main() {
 
   const searchItems = buildSearchIndex(sections, base, bySlug, records);
   writeSearchIndex(path.join(DOCS, 'assets', 'search-index.json'), searchItems);
+
+  await writePwaArtifacts(DOCS, config, base);
 
   console.log(`Built ${sections.length} sections, ${uniqueCount} bhajans (${total} section listings) → ${DOCS}`);
   console.log(`Search index: ${searchItems.length} entries`);
