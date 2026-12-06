@@ -24,6 +24,8 @@
       setMenuExpanded(open);
       if (open) {
         sidebar.scrollTop = 0;
+        var nav = sidebar.querySelector(".sidebar-nav");
+        if (nav) nav.scrollTop = 0;
         closeSearchPanel();
       }
     });
