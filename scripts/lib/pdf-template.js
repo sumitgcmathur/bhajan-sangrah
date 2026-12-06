@@ -176,8 +176,8 @@ function renderPdfBhajanEndHtml(id) {
 
 function renderPdfBhajanCard(b, section, index, showSwarachitBadge) {
   let html = renderBhajanCard(b, section, index, showSwarachitBadge);
-  html = html.replace(/\s*<a class="bhajan-card__to-(?:index|sthayi)"[^>]*>[\s\S]*?<\/a>/g, '');
-  html = html.replace('class="bhajan-badge"', 'class="bhajan-badge pdf-bhajan-badge"');
+  html = html.replace(/\s*<a [^>]*class="bhajan-card__to-(?:index|sthayi)"[^>]*>[\s\S]*?<\/a>/g, '');
+  html = html.replace(/\bclass="bhajan-badge([^"]*)"/g, 'class="bhajan-badge pdf-bhajan-badge$1"');
   html = stripBhajanCardOmFrame(html);
   html = html.replace(/<\/article>\s*$/, `  ${renderPdfBhajanEndHtml(b.id)}\n</article>`);
   return html;
